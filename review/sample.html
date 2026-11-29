@@ -131,7 +131,7 @@ hr{border:0;border-top:1px solid var(--line);margin:26px 0}
 .hero-crest{display:block;flex:0 0 auto;width:auto;height:2.08em}
 @media(max-width:900px){.hero-title{max-width:100%}}
 .hero h1 i{color:var(--accent-2)}
-.lead{font-size:1.14rem;color:var(--muted);max-width:52ch}
+.lead{font-size:1rem;color:var(--muted);max-width:52ch}
 .count{display:flex;gap:34px;flex-wrap:wrap;margin:34px 0}
 .count div b{display:block;font:600 2.6rem/1 var(--display);color:var(--text)}
 .count div span{font-size:.78rem;color:var(--faint);text-transform:uppercase;letter-spacing:.1em}
@@ -450,7 +450,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .hero-logo{display:block;width:100%;height:auto}
 @media(max-width:860px){.hero-grid{grid-template-columns:1fr}.hero-logo{order:-1;width:min(320px,76vw);margin:0 auto 8px}}
 .opening .quote{margin:0 auto;max-width:24ch}
-.opening cite{display:block;margin-top:14px;font:400 .82rem var(--body);color:var(--faint);font-style:normal}
+.opening cite{display:block;margin-top:14px;font:400 1rem/1.6 var(--body);color:var(--muted);font-style:normal;max-width:60ch;margin-left:auto;margin-right:auto}
 .welcome-crest{display:block;width:clamp(190px,24vw,288px);height:auto;margin:0 auto 32px}
 .gate-sample{border:1px dashed var(--line-2);border-radius:12px;padding:16px 18px;color:var(--muted)}
 .gate-sample h3{margin:0 0 6px;color:var(--text)}
@@ -475,7 +475,31 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .sample-faq div{padding:14px 0;border-bottom:1px solid var(--line)}
 .sample-empty{color:var(--muted)}
 /* Callout boxes: a line lifted from the paragraph above, set large, so the long read has places to rest. */
-.callout{margin:22px 0;padding:16px 20px 17px;border:1px solid color-mix(in oklab,var(--accent-text) 30%,transparent);border-left:4px solid var(--accent-text);border-radius:4px 12px 12px 4px;background:color-mix(in oklab,var(--accent-text) 7%,transparent);font:italic 600 clamp(1.22rem,2.4vw,1.42rem)/1.36 var(--display);color:var(--text);text-wrap:pretty}
+.callout{position:relative;margin:26px 0;padding:20px 22px 21px 26px;border:1px solid color-mix(in oklab,var(--accent-text) 34%,transparent);border-radius:4px 14px 14px 4px;background:color-mix(in oklab,var(--accent-text) 9%,transparent);font:italic 600 clamp(1.32rem,2.7vw,1.62rem)/1.34 var(--display);color:var(--text);text-wrap:pretty;overflow:hidden}
+/* The bar down the left edge, drawn as its own layer so it can grow top to bottom. */
+.callout::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent-text);transform-origin:top}
+/* Moving parts only when the device allows motion and the script is running (html.fx). Without them everything simply shows. */
+.fx .callout{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.fx .callout::before{transform:scaleY(0);transition:transform .8s .25s cubic-bezier(.2,.7,.2,1)}
+.fx .callout.seen{opacity:1;transform:none}
+.fx .callout.seen::before{transform:none}
+/* The headings Vincent set in bold (The 2027 Family Reunion, Why we're doing this): a rule sweeps in under each. */
+.strong-head{position:relative;padding-bottom:16px}
+.strong-head::after{content:"";position:absolute;left:0;bottom:0;width:min(120px,40%);height:4px;border-radius:2px;background:var(--accent-text);transform-origin:left}
+.fx .strong-head{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.fx .strong-head::after{transform:scaleX(0);transition:transform .9s .35s cubic-bezier(.2,.7,.2,1)}
+.fx .strong-head.seen{opacity:1;transform:none}
+.fx .strong-head.seen::after{transform:none}
+/* Questions and answers: tap a question to open its answer. */
+.faq-list{border-top:1px solid var(--line)}
+.faq-list details{border-bottom:1px solid var(--line)}
+.faq-list summary{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:16px 2px;cursor:pointer;list-style:none;font-weight:500}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";flex:none;font:500 1.2rem/1.3 var(--mono);color:var(--accent-text);transition:transform .2s}
+.faq-list details[open] summary::after{transform:rotate(45deg)}
+.faq-list .a{margin:0;padding:0 2px 18px;color:var(--muted);max-width:68ch}
+.faq-list .a.soon{font-style:italic}
+.hotel-book{margin-top:16px}
 /* The film strip: the 1985 and 2008 pictures run across the screen like film through a projector. Each frame draws its own
    eight sprocket holes, top and bottom, so the holes travel with the pictures. A frame (picture + gap) is a multiple of 8 px wide.
    The flyer's frame (.tall) is three-quarters as wide and draws six holes, so the spacing never changes. The film base, a
@@ -522,9 +546,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .era h3{font:600 clamp(1.5rem,2.8vw,1.95rem)/1.12 var(--display);letter-spacing:-.01em;margin:0 0 12px}
 </style>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="review.css?v=reg1">
+<link rel="stylesheet" href="review.css?v=key1">
 <script src="../config.js"></script>
-<script src="review.js?v=stay1"></script>
+<script src="review.js?v=key1"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.3" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
@@ -547,7 +571,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     </div>
   </div>
 </header>
-<div class="sample-note"><div class="wrap" id="sampleNote"><b>Sample only.</b> This is the homepage in the order you saved on the review page, with the Lewis crest centered above the Welcome section and the new reunion logo in place of the water tower drawing. <b>New:</b> the 1985, 2008 and 2027 pictures running across like a roll of film, the two cards (looking back and looking ahead) and callout boxes to break up the long read. Nothing on the live website has changed. The buttons open the live site. To change anything, go to <b>2. Homepage order</b>.</div></div>
+<div class="sample-note"><div class="wrap" id="sampleNote"><b>Sample only.</b> This is the homepage in the order you saved on the review page, with the Lewis crest centered above the Welcome section and the new reunion logo in place of the water tower drawing. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. Nothing on the live website has changed. The buttons open the live site. To change anything, go to <b>2. Homepage order</b>.</div></div>
 <main>
 <section data-view="home" class="on">
   <div class="wrap" data-sec="welcome">
@@ -579,7 +603,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <div class="split">
         <div>
           <div class="kicker" data-w="reunion.kicker">The 2027 Family Reunion</div>
-          <h2 data-w="reunion.heading">Our first order of business.</h2>
+          <h2 class="strong-head" data-w="reunion.heading">Our first order of business.</h2>
         </div>
         <div>
           <p class="lead" data-w="reunion.p1" style="font-size:1rem">Our first order of business for this site is to intentionally plan a get-together, but not just any get-together, a Reunion. A reunion that is internal in its purpose. It's true, we as a family have gotten together for a funeral and made some memories there, but those get-togethers we respectfully designed to send our loved ones off to heaven, where we know a Lewis party is continually being held. But this reunion is to reach the family members on all coasts, and all countries, with the one purpose of gathering, sharing our stories, meeting the old and new generations of our families, to learn from each other, to share the successes and failures, to plant seeds for our legacy, and to purposefully unite our family to make us strong. It's true that pictures are an amazing way to see the triumphs of our family, but nothing, and I say nothing, takes away the physical presence of seeing your family member, being able to hug them, cry with them, and love them, and that’s the purpose of the 2027 Family Reunion.</p>
@@ -621,11 +645,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <div class="split">
         <div>
           <div class="kicker" data-w="why.kicker">Why we're doing this</div>
-          <h2 data-w="why.heading">Family can be ten buildings away.</h2>
+          <h2 class="strong-head" data-w="why.heading">Family can be ten buildings away.</h2>
         </div>
         <div>
           <p class="lead" data-w="why.p1" style="font-size:1rem">Two cousins spent years working on the same base in San Antonio, about ten buildings apart, without knowing they were family. By the time they found out, they had about a year together before one was transferred to Japan.</p>
           <p class="lead" data-w="why.p2" style="font-size:1rem">Another time a cousin was stranded, and a chain of relatives got her picked up at the airport and home safely. Later, family in Dallas–Fort Worth gave her a place at their Thanksgiving table.</p>
+          <p class="callout" data-w="why.callout">The power of family.</p>
           <p class="lead" data-w="why.p3" style="font-size:1rem">Registering for this reunion is the start of a family directory we keep after July, so we always know where our people are.</p>
         </div>
       </div>
@@ -706,7 +731,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <div class="wrap" data-sec="hotel" hidden>
     <div class="section">
       <div class="section-head"><div><div class="kicker" data-w="hotel.kicker">Where to stay</div><h2 data-w="hotel.heading">The reunion hotel</h2></div></div>
-      <div class="card sample-card" style="max-width:560px"><h3>Home2 Suites by Hilton Fresno Northwest</h3><p>6965 W. Farrington Avenue, Fresno, CA 93722 · (559) 512-8410</p><p data-w="hotel.text">Group rate: group code 501, hotel code FATNOHT.</p></div>
+      <div class="card sample-card" style="max-width:560px"><h3>Home2 Suites by Hilton Fresno Northwest</h3><p>6965 W. Farrington Avenue, Fresno, CA 93722 · (559) 512-8410</p><p data-w="hotel.text">Group rate: group code 501, hotel code FATNOHT.</p>
+        <div class="hotel-book"><a class="btn" id="hotelBook" href="https://links.h6.hilton.com/f/a/gVrthSNXDInB_qIqPGbmIg~~/AAQRxRA~/Qvz0rkHNmu0UiaZ2G7uh6_ufYBCgu4yOvNegvIpmgIWl0jKlTA168t_VsKMW5ugkXQkXapIuTGCL83aN6UUB5pUz8qmlchMcAaUsKLM_NhovhhiRPMkwtUdf0yVqyr1giqddNMgDOQvyIDkgRX-vRFQL_qCalQi0D9AeQUUQnppph8zrNVAFwt8m99DVpRHB2PNdcMvttZDI4hXEaznuTEAz6sizYkwNwy34hNGC1yHrNFZvrxXlqVv_8BwmoJ458YiRBxW2Cacu_sSSfyuVEnywTaX1u5VEs7005d47iCRg4zJdKLBic5Ni-PRz7wE2GdyzqFAhB3FM6XtrafeVnItntKLvxkwR-b_XvOYOzrm9itivlFUAQNQ0E9Mx0nQjKaCG0v9f44S5fFohHq-FK1WFfRBysN-EaBC3xnrvlmjLa5ji0NjVxyyP0i_K-aHiSlqffFhBuLIjkE3SZMFZfydZQ_inw2dg4iDGLMVBoWKtTV8NqehqNG4QlDdf2lWZKjyUHtM1oL8Bn0RDxpoZvrSFOg4JNRw0K2BrxxhxDuXN1CIEFHbv5iHGYjh_9yez" target="_blank" rel="noopener"><span data-w="hotel.btn">Book your room at the family rate</span></a><span hidden data-w="hotel.link" data-fmt="src">https://links.h6.hilton.com/f/a/gVrthSNXDInB_qIqPGbmIg~~/AAQRxRA~/Qvz0rkHNmu0UiaZ2G7uh6_ufYBCgu4yOvNegvIpmgIWl0jKlTA168t_VsKMW5ugkXQkXapIuTGCL83aN6UUB5pUz8qmlchMcAaUsKLM_NhovhhiRPMkwtUdf0yVqyr1giqddNMgDOQvyIDkgRX-vRFQL_qCalQi0D9AeQUUQnppph8zrNVAFwt8m99DVpRHB2PNdcMvttZDI4hXEaznuTEAz6sizYkwNwy34hNGC1yHrNFZvrxXlqVv_8BwmoJ458YiRBxW2Cacu_sSSfyuVEnywTaX1u5VEs7005d47iCRg4zJdKLBic5Ni-PRz7wE2GdyzqFAhB3FM6XtrafeVnItntKLvxkwR-b_XvOYOzrm9itivlFUAQNQ0E9Mx0nQjKaCG0v9f44S5fFohHq-FK1WFfRBysN-EaBC3xnrvlmjLa5ji0NjVxyyP0i_K-aHiSlqffFhBuLIjkE3SZMFZfydZQ_inw2dg4iDGLMVBoWKtTV8NqehqNG4QlDdf2lWZKjyUHtM1oL8Bn0RDxpoZvrSFOg4JNRw0K2BrxxhxDuXN1CIEFHbv5iHGYjh_9yez</span></div></div>
     </div>
   </div>
   <div class="wrap" data-sec="news" hidden>
@@ -722,7 +748,25 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <div class="wrap" data-sec="faq" hidden>
     <div class="section">
       <div class="section-head"><div><div class="kicker" data-w="faq.kicker">Questions</div><h2 data-w="faq.heading">Questions and answers</h2></div></div>
-      <div class="sample-faq" data-w="faq.qs" data-fmt="lines"><div>How do I pay?</div><div>Who can register?</div><div>Can I change my registration later?</div><div>What should I bring?</div></div>
+      <span hidden data-w="faq.qs" data-fmt="src">How do I pay?
+What does my registration fee cover?
+Who can register?
+Can I change my registration later?
+What should I bring?
+When is the last day to register?
+What are some nearby restaurants, bars, stores, etc., near the hotel?
+Who can I contact throughout the weekend?
+What optional activities can I participate in if I have a later outgoing flight on Monday?</span>
+      <span hidden data-w="faq.as" data-fmt="src">Three options are available: 1. Use Zelle, 2. Use Cash App, 3. Pay by check. All instructions to pay will be sent via email once a completed registration is submitted.
+Your registration payment collectively pays for the venues, food, vendors, and merchandise.
+Everyone can register, but we were targeting households so they can help pass the reunion information up and down their family branches. They know where their family resides and can reach them.
+Yes, once registered, you will receive an email from the reunion committee with a unique household number and direct link to your registration. You can make changes to your reservation there.
+As many family members of your branch as are able to attend. Our goal is 75-100 family members, but we need your help reaching your family members.
+1 Jun 2027 to secure food and merchandise. We hope you will not wait until the last day to register and will take advantage of the payment options.
+The hotel is located near downtown, providing many opportunities. In short, too many to list.
+We will provide a final contact email with this information as we get closer to the reunion date. Until then, please contact your household branch.
+Please return to this website; as we get closer to the date, we will update it with opportunities.</span>
+      <div class="faq-list" id="faqList"></div>
     </div>
   </div>
   <div class="wrap" data-sec="empty" hidden><div class="section"><p class="sample-empty">Nothing is on the homepage in this order yet.</p></div></div>
@@ -765,7 +809,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
    The paragraph on past reunions (reunion.past), the film strip and the callout boxes (welcome.callout, reunion.callout) are
    from Vincent's email of Nov 27; a callout typed empty on 2. Homepage order is left out, like any other words. The
    section's album heading and its two cards, looking back and looking ahead (Vincent's choice, Nov 28), have words of
-   their own: reunion.albumKicker, albumHeading, backKicker, backHeading, aheadKicker, aheadHeading. */
+   their own: reunion.albumKicker, albumHeading, backKicker, backHeading, aheadKicker, aheadHeading. From Vincent's email of
+   Nov 29: the callout why.callout, the FAQ answers (faq.as, line n answers question n of faq.qs; both are hidden "src" fields
+   the page reads), and the hotel's booking button (hotel.btn, hotel.link). */
 (function(){
   var STORE = 'lewis-homepage-order-v1';
   var home = document.querySelector('section[data-view="home"]'); if (!home) return;
@@ -789,14 +835,35 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   function words(st){
     [].forEach.call(home.querySelectorAll('[data-w]'), function(el){
       var k = el.getAttribute('data-w'), p = k.split('.'), w = st && st.words && st.words[p[0]], typed = w ? w[p[1]] : null;
+      var fmt = el.getAttribute('data-fmt');
+      if (fmt === 'src') { if (typed == null) el.innerHTML = DEF[k]; else el.textContent = String(typed).trim(); return; }
       if (typed == null) { el.innerHTML = DEF[k]; el.hidden = false; return; }
-      var t = String(typed).trim(), fmt = el.getAttribute('data-fmt'), h = esc(t).replace(/\n+/g, '<br>');
+      var t = String(typed).trim(), h = esc(t).replace(/\n+/g, '<br>');
       if (fmt === 'quote') h = '“' + h + '”';
       if (fmt === 'title' && /\s\d{4}$/.test(t)) h = esc(t).replace(/(\d{4})$/, '<i>$1</i>');
       if (fmt === 'lines') h = t.split('\n').filter(function(x){ return x.trim(); }).map(function(x){ return '<div>' + esc(x.trim()) + '</div>'; }).join('');
       el.innerHTML = h;
       el.hidden = !t;   // a box typed empty means "leave it out", as on 2. Homepage order
     });
+    faq(); book();
+  }
+
+  /* The questions and answers: line n of the answers goes with line n of the questions. */
+  function faq(){
+    var list = document.getElementById('faqList'); if (!list) return;
+    var src = function(k){ var el = home.querySelector('[data-w="faq.' + k + '"]'); return el ? el.textContent.split('\n').map(function(x){ return x.trim(); }) : []; };
+    var as = src('as'), open = {};
+    [].forEach.call(list.querySelectorAll('details[open] summary'), function(s){ open[s.textContent] = 1; });
+    list.innerHTML = src('qs').map(function(q, i){ return q ? [q, as[i] || ''] : null; }).filter(Boolean).map(function(x){
+      return '<details' + (open[x[0]] ? ' open' : '') + '><summary>' + esc(x[0]) + '</summary><p class="a' + (x[1] ? '' : ' soon') + '">' + (x[1] ? esc(x[1]) : 'Answer coming soon.') + '</p></details>';
+    }).join('');
+  }
+  /* The hotel's booking button opens the link typed for it; with no link or no words, the button is left out. */
+  function book(){
+    var a = document.getElementById('hotelBook'), link = home.querySelector('[data-w="hotel.link"]'); if (!a || !link) return;
+    var url = link.textContent.trim(), ok = /^https:\/\//i.test(url);
+    if (ok) a.setAttribute('href', url);
+    a.parentNode.hidden = !ok || a.querySelector('[data-w]').hidden;
   }
 
   function order(st){
@@ -832,7 +899,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     var when = '';
     if (saved) { var d = new Date(saved); if (!isNaN(d)) when = ', last saved ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
     var h = '<b>Sample only.</b> This is the homepage as ' + (name ? esc(name) + '’s review' : 'the review') + ' has it on <b>2. Homepage order</b>' + esc(when) +
-      '. It updates by itself within about 20 seconds of each change. The Lewis crest is centered above the Welcome section. <b>New:</b> the 1985, 2008 and 2027 pictures running across like a roll of film, the two cards (looking back and looking ahead) and callout boxes to break up the long read. To change their words, or empty a callout box to leave it out, use <b>Edit words</b> on 2. Homepage order. Nothing on the live website has changed, and the buttons open the live site.';
+      '. It updates by itself within about 20 seconds of each change. The Lewis crest is centered above the Welcome section. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. To change their words, or empty a callout box to leave it out, use <b>Edit words</b> on 2. Homepage order. Nothing on the live website has changed, and the buttons open the live site.';
     off.forEach(function(t){ h += '<span class="rv-off"><b>Note on a section that is off the homepage:</b> ' + esc(t) + '</span>'; });
     if (st.other && String(st.other).trim()) h += '<span class="rv-off"><b>Anything else:</b> ' + esc(String(st.other).trim()) + '</span>';
     bar.innerHTML = h;
@@ -845,12 +912,26 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     order(st); words(st); note(st, name, saved, notes(st, name));
   }
 
+  faq(); book();
   var stored = null; try { stored = localStorage.getItem(STORE); } catch (e) {}
   if (parse(stored)) draw(stored, '', null);
   document.addEventListener('lr-review-data', function(e){
     var d = (e && e.detail) || {};
     draw(d.data && d.data.order, d.name || '', d.saved);
   });
+})();
+</script>
+<script>
+/* Callouts and the bold headings come in once, as they reach the screen. Nothing moves on a device set to reduce motion,
+   or in a browser without IntersectionObserver: they simply show. */
+(function(){
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm || !window.IntersectionObserver) return;
+  document.documentElement.classList.add('fx');
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -12% 0px' });
+  [].forEach.call(document.querySelectorAll('.callout, .strong-head'), function(el){ io.observe(el); });
 })();
 </script>
 <script>
