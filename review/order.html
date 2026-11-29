@@ -112,7 +112,7 @@
   .pv .hero-title img { height:2.08em; width:auto; display:block; }
   .pv .hero-title h1 { font-size:inherit; line-height:1.04; }
   .pv h1 i { color:var(--accent-2); }
-  .pv .lead { font-size:18px; color:var(--muted); max-width:52ch; margin:0; }
+  .pv .lead { font-size:16px; color:var(--muted); max-width:52ch; margin:0; }
   .pv .count { display:flex; gap:34px; margin:34px 0; }
   .pv .count b { display:block; font:600 42px/1 'Playfair Display', Georgia, serif; }
   .pv .count span { font-size:12.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.1em; }
@@ -133,7 +133,7 @@
   .pv .who span { font-size:13.4px; color:var(--muted); }
   .pv .quote-wrap { margin:56px 40px 0; padding:60px 0 20px; border-top:1px solid var(--line); }
   .pv .quote { font:italic 600 35px/1.2 'Playfair Display', Georgia, serif; max-width:28ch; margin:0; color:var(--accent-2); }
-  .pv cite { display:block; margin-top:14px; font-size:13px; color:var(--faint); font-style:normal; }
+  .pv cite { display:block; margin-top:14px; font-size:16px; color:var(--faint); font-style:normal; }
   .pv .split { display:grid; gap:28px; grid-template-columns:1.1fr .9fr; }
   .pv .split p { font-size:16px; color:var(--muted); margin:0 0 1em; }
   .pv .split p.callout { padding:14px 18px 15px; border:1px solid rgba(23,61,42,.28); border-left:4px solid var(--accent); border-radius:4px 12px 12px 4px; background:rgba(23,61,42,.06); font:italic 600 22px/1.36 'Playfair Display', Georgia, serif; color:var(--text); }
@@ -154,8 +154,9 @@
   .pv .card h3 { font:600 25px/1.1 'Playfair Display', Georgia, serif; }
   .pv .card p { color:var(--muted); font-size:14.5px; margin:8px 0 0; }
   .pv .fee { font:600 40px/1 'Playfair Display', Georgia, serif; color:var(--accent); margin-top:12px; }
-  .pv .faq > div { padding:16px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; font-size:17px; }
-  .pv .faq > div::after { content:"+"; color:var(--accent); font-family:'Geist Mono', Menlo, monospace; }
+  .pv .faq > div { padding:16px 0; border-bottom:1px solid var(--line); font-size:16px; }
+  .pv .faq b { display:block; font-weight:600; }
+  .pv .faq span { display:block; margin-top:6px; color:var(--muted); }
   .pv .foot { margin-top:56px; padding:28px 40px 40px; border-top:1px solid var(--line); font-size:13px; color:var(--faint); }
   .pv .empty { padding:120px 40px; text-align:center; color:var(--faint); font-size:22px; }
   .pv [data-sec] { transition:box-shadow .25s, background-color .25s; }
@@ -166,9 +167,9 @@
   @media (max-width:560px) { .item { grid-template-columns:24px 1fr; } .item .sketch { display:none; } .item .ctrls { grid-column:1 / -1; justify-content:flex-start; } .item .note, .item .fields { grid-column:1 / -1; } }
 </style>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="review.css?v=reg1">
+<link rel="stylesheet" href="review.css?v=key1">
 <script src="../config.js"></script>
-<script src="review.js?v=stay1"></script>
+<script src="review.js?v=key1"></script>
 </head>
 <body>
 <header>
@@ -306,6 +307,7 @@ var COPY = {
   why: [['kicker', 'Small heading', 'Why we’re doing this'], ['heading', 'Heading', 'Family can be ten buildings away.'],
     ['p1', 'First paragraph', 'Two cousins spent years working on the same base in San Antonio, about ten buildings apart, without knowing they were family. By the time they found out, they had about a year together before one was transferred to Japan.'],
     ['p2', 'Second paragraph', 'Another time a cousin was stranded, and a chain of relatives got her picked up at the airport and home safely. Later, family in Dallas–Fort Worth gave her a place at their Thanksgiving table.'],
+    ['callout', 'Callout box (a line from the second paragraph; empty it to leave the box out)', 'The power of family.'],
     ['p3', 'Third paragraph', 'Registering for this reunion is the start of a family directory we keep after July, so we always know where our people are.']],
   fees: [['kicker', 'Small heading', 'Fees'], ['heading', 'Heading', 'Fees by age at the reunion'],
     ['text', 'Text', 'Ages on July 2, 2027. Register once for your whole household; the website adds up your total.']],
@@ -313,10 +315,13 @@ var COPY = {
     ['d1', 'Friday, July 2', 'Check-in and Meet & Greet'], ['d2', 'Saturday, July 3', 'Reunion day and Banquet'],
     ['d3', 'Sunday, July 4', 'Family day and fireworks'], ['d4', 'Monday, July 5', 'Farewell breakfast']],
   hotel: [['kicker', 'Small heading', 'Where to stay'], ['heading', 'Heading', 'The reunion hotel'],
-    ['text', 'Text under the address', 'Group rate: group code 501, hotel code FATNOHT.']],
+    ['text', 'Text under the address', 'Group rate: group code 501, hotel code FATNOHT.'],
+    ['btn', 'Booking button (empty it to leave the button out)', 'Book your room at the family rate'],
+    ['link', 'Booking link (the address the button opens)', 'https://links.h6.hilton.com/f/a/gVrthSNXDInB_qIqPGbmIg~~/AAQRxRA~/Qvz0rkHNmu0UiaZ2G7uh6_ufYBCgu4yOvNegvIpmgIWl0jKlTA168t_VsKMW5ugkXQkXapIuTGCL83aN6UUB5pUz8qmlchMcAaUsKLM_NhovhhiRPMkwtUdf0yVqyr1giqddNMgDOQvyIDkgRX-vRFQL_qCalQi0D9AeQUUQnppph8zrNVAFwt8m99DVpRHB2PNdcMvttZDI4hXEaznuTEAz6sizYkwNwy34hNGC1yHrNFZvrxXlqVv_8BwmoJ458YiRBxW2Cacu_sSSfyuVEnywTaX1u5VEs7005d47iCRg4zJdKLBic5Ni-PRz7wE2GdyzqFAhB3FM6XtrafeVnItntKLvxkwR-b_XvOYOzrm9itivlFUAQNQ0E9Mx0nQjKaCG0v9f44S5fFohHq-FK1WFfRBysN-EaBC3xnrvlmjLa5ji0NjVxyyP0i_K-aHiSlqffFhBuLIjkE3SZMFZfydZQ_inw2dg4iDGLMVBoWKtTV8NqehqNG4QlDdf2lWZKjyUHtM1oL8Bn0RDxpoZvrSFOg4JNRw0K2BrxxhxDuXN1CIEFHbv5iHGYjh_9yez']],
   news: [['kicker', 'Small heading', 'From the committee'], ['heading', 'Heading', 'News']],
   faq: [['kicker', 'Small heading', 'Questions'], ['heading', 'Heading', 'Questions and answers'],
-    ['qs', 'Questions (one per line)', 'How do I pay?\nWho can register?\nCan I change my registration later?\nWhat should I bring?']]
+    ['qs', 'Questions (one per line)', 'How do I pay?\nWhat does my registration fee cover?\nWho can register?\nCan I change my registration later?\nWhat should I bring?\nWhen is the last day to register?\nWhat are some nearby restaurants, bars, stores, etc., near the hotel?\nWho can I contact throughout the weekend?\nWhat optional activities can I participate in if I have a later outgoing flight on Monday?'],
+    ['as', 'Answers (one per line, in the same order as the questions)', 'Three options are available: 1. Use Zelle, 2. Use Cash App, 3. Pay by check. All instructions to pay will be sent via email once a completed registration is submitted.\nYour registration payment collectively pays for the venues, food, vendors, and merchandise.\nEveryone can register, but we were targeting households so they can help pass the reunion information up and down their family branches. They know where their family resides and can reach them.\nYes, once registered, you will receive an email from the reunion committee with a unique household number and direct link to your registration. You can make changes to your reservation there.\nAs many family members of your branch as are able to attend. Our goal is 75-100 family members, but we need your help reaching your family members.\n1 Jun 2027 to secure food and merchandise. We hope you will not wait until the last day to register and will take advantage of the payment options.\nThe hotel is located near downtown, providing many opportunities. In short, too many to list.\nWe will provide a final contact email with this information as we get closer to the reunion date. Until then, please contact your household branch.\nPlease return to this website; as we get closer to the date, we will update it with opportunities.']]
 };
 var WORDS = {};   // what has been typed, by section and field
 function v(id, key) {
@@ -463,6 +468,12 @@ function reunionB() {
   return splitSec('reunion', ['p1', 'callout'], '<div class="album">' + head + reel() + '</div>' +
     '<div class="eras">' + era('01', 'back', 'backKicker', 'backHeading', 'past') + era('02', 'ahead', 'aheadKicker', 'aheadHeading', 'p2') + '</div>');
 }
+/* The questions and answers as pairs: line n of the answers goes with line n of the questions. */
+function faqPairs() {
+  var lines = function (k) { return v('faq', k).split('\n').map(function (x) { return x.trim(); }); };
+  var as = lines('as');
+  return lines('qs').map(function (q, i) { return [q, as[i] || '']; }).filter(function (x) { return x[0]; });
+}
 var SECTIONS = {
   welcome: function () { return splitSec('welcome', ['p1', 'p2', 'callout', 'p3', 'p4']); },
   reunion: reunionB,
@@ -490,7 +501,7 @@ var SECTIONS = {
   },
   why: function () {
     return '<div class="section" data-sec="why"><div class="split"><div><div class="kicker">' + ev('why', 'kicker') + '</div><h2>' + ev('why', 'heading') + '</h2></div><div>' +
-      ['p1', 'p2', 'p3'].filter(function (k) { return v('why', k).trim(); }).map(function (k) { return '<p>' + ev('why', k) + '</p>'; }).join('') + '</div></div></div>';
+      ['p1', 'p2', 'callout', 'p3'].map(function (k) { return para('why', k); }).join('') + '</div></div></div>';
   },
   fees: function () {
     var f = [['23 and older', '$245'], ['16 to 22', '$95'], ['4 to 15', '$55'], ['3 and under', 'Free']];
@@ -504,7 +515,8 @@ var SECTIONS = {
   },
   hotel: function () {
     return '<div class="section" data-sec="hotel">' + head('hotel') +
-      '<div class="card" style="max-width:560px"><h3>Home2 Suites by Hilton Fresno Northwest</h3><p>6965 W. Farrington Avenue, Fresno, CA 93722 · (559) 512-8410</p><p style="color:var(--text)">' + ev('hotel', 'text') + '</p></div></div>';
+      '<div class="card" style="max-width:560px"><h3>Home2 Suites by Hilton Fresno Northwest</h3><p>6965 W. Farrington Avenue, Fresno, CA 93722 · (559) 512-8410</p><p style="color:var(--text)">' + ev('hotel', 'text') + '</p>' +
+      (v('hotel', 'btn').trim() && v('hotel', 'link').trim() ? '<div style="margin-top:14px"><span class="btn">' + ev('hotel', 'btn') + '</span></div>' : '') + '</div></div>';
   },
   news: function () {
     var n = [['Sample', 'Fees are set', 'Register your whole household and the website adds up your total.'], ['Sample', 'Book your hotel room', 'Use group code 501 for the family rate.'], ['Sample', 'Registration is open', 'Forward your family link so every branch is counted.']];
@@ -512,7 +524,8 @@ var SECTIONS = {
       '<div class="grid4" style="grid-template-columns:repeat(3,1fr)">' + n.map(function (x) { return '<div class="card"><div class="d">' + x[0] + '</div><h3>' + x[1] + '</h3><p>' + x[2] + '</p></div>'; }).join('') + '</div></div>';
   },
   faq: function () {
-    return '<div class="section" data-sec="faq">' + head('faq') + '<div class="faq">' + v('faq', 'qs').split('\n').filter(function (x) { return x.trim(); }).map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div></div>';
+    return '<div class="section" data-sec="faq">' + head('faq') + '<div class="faq">' + faqPairs().map(function (x) {
+      return '<div><b>' + esc(x[0]) + '</b>' + (x[1] ? '<span>' + esc(x[1]) + '</span>' : '') + '</div>'; }).join('') + '</div></div>';
   }
 };
 var pv = document.getElementById('pv'), pvview = document.getElementById('pvview'), pvscale = document.getElementById('pvscale'), selected = null;

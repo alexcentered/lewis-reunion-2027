@@ -138,6 +138,26 @@
     status.className = 'rv-status' + (bad ? ' bad' : '');
   }
   function block(html) { if (!cover) return; cover.innerHTML = '<div>' + html + '</div>'; cover.hidden = false; }
+  /* The cover when there is no key, or the Sheet does not know it: a box to type the review name (the word after # in the
+     link, such as vincent) or paste the whole link. Before Nov 29, 2026 the cover was a dead end, so a phone holding an old
+     key, or a link that lost its ending on the way (a screenshot, a text message), could not open the review at all. */
+  function askKey(html) {
+    block(html + '<form class="rv-key"><label for="rvKey">Your review name, or paste your whole review link</label>' +
+      '<span class="rv-key-row"><input id="rvKey" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="such as vincent">' +
+      '<button type="submit">Open my review</button></span><span class="rv-key-msg" role="alert"></span></form>');
+    var f = cover.querySelector('form'), box = f.querySelector('input'), msg = f.querySelector('.rv-key-msg');
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = String(box.value || '').trim(), h = t.indexOf('#');
+      if (h >= 0) t = t.slice(h);
+      var m = KEY_RE.exec('#' + t.replace(/^#/, ''));
+      if (!m) { msg.textContent = 'That is not a review name. It is the word after # at the end of your link, such as vincent.'; box.focus(); return; }
+      set(KEY_STORE, m[1].toLowerCase());
+      try { history.replaceState(history.state, '', location.pathname + location.search + '#' + m[1].toLowerCase()); } catch (x) {}
+      location.reload();
+    });
+    setTimeout(function () { try { box.focus({ preventScroll: true }); } catch (x) {} }, 0);
+  }
   function time(iso) {
     var d = iso ? new Date(iso) : new Date();
     return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -214,14 +234,19 @@
   function load() {
     if (!api) { say('The review page cannot reach the website right now.', true); return; }
     if (!key) {
-      block('<b>This page needs your private review link.</b><br>Please open it from the email Alex sent you, or ' + BACKUP_LINK + '.');
+      askKey('<b>This page needs your private review link.</b><br>Please open it from the email Alex sent you, type your review name below, or ' + BACKUP_LINK + '.');
       say('Not connected', true); return;
     }
     var opened = now() != null ? now() : '{}';          // what the page shows before anything is typed
     say('Opening your saved changes…');
     post({ action: 'review', key: key }).then(function (r) {
       if (!r || !r.ok) {
-        if (r && r.error === 'review') { block('<b>This review link is not working.</b><br>Please ask Alex for a new one, or ' + BACKUP_LINK + ' for now.'); say('Not connected', true); }
+        if (r && r.error === 'review') {
+          // Forget the key the Sheet does not know, so the next visit is not stuck on it.
+          set(KEY_STORE, null);
+          askKey('<b>This review link is not working' + (/^[a-z0-9-]{2,24}$/.test(key) ? ' (“' + key + '”)' : '') + '.</b><br>Type your review name below, ask Alex for a new link, or ' + BACKUP_LINK + ' for now.');
+          say('Not connected', true);
+        }
         else say((r && r.message) || 'Could not open your saved changes. Please reload the page.', true, true);
         return;
       }
