@@ -452,6 +452,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .opening .quote{margin:0 auto;max-width:24ch}
 .opening cite{display:block;margin-top:14px;font:400 1rem/1.6 var(--body);color:var(--muted);font-style:normal;max-width:60ch;margin-left:auto;margin-right:auto}
 .welcome-crest{display:block;width:clamp(190px,24vw,288px);height:auto;margin:0 auto 32px}
+/* The animated crest (Vincent, Nov 30, 2026): the shield fills in, then its labels appear; the finished crest holds a few
+   seconds before it starts again. A device set to reduce motion gets the finished crest, standing still. */
+.welcome-crest.reveal{width:min(100%,437px);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.22),0 0 0 1px var(--line)}
 .gate-sample{border:1px dashed var(--line-2);border-radius:12px;padding:16px 18px;color:var(--muted)}
 .gate-sample h3{margin:0 0 6px;color:var(--text)}
 .lc-stage{display:grid;aspect-ratio:1/1.02;touch-action:pan-y}
@@ -613,7 +616,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <section data-view="home" class="on">
   <div class="wrap" data-sec="welcome">
     <div class="section welcome">
-      <picture><source srcset="../assets/lewis-family-crest-large.webp?v=20261128" type="image/webp"><img class="welcome-crest" src="../assets/lewis-family-crest-large.png?v=20261128" width="576" height="671" alt="Lewis family crest" decoding="async"></picture>
+      <picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/lewis-family-crest-reveal-still.webp?v=20261130" type="image/webp"><source media="(prefers-reduced-motion: reduce)" srcset="../assets/lewis-family-crest-reveal-still.jpg?v=20261130"><source srcset="../assets/lewis-family-crest-reveal.webp?v=20261130" type="image/webp"><img class="welcome-crest reveal" src="../assets/lewis-family-crest-reveal.gif?v=20261130" width="437" height="389" alt="The Lewis Family Crest, Ludovicus: a gold shield of nine panels. Its labels read Mask for Mardi Gras, Card Deck, Heart for love, Castle for home, Man and Woman for family, Olive Branch for peace, Lion for strength, Mobile, AL, MPHOM, and Lewis (Latin) for famous warrior." decoding="async"></picture>
       <div class="split">
         <div>
           <div class="kicker" data-w="welcome.kicker">Welcome</div>
@@ -856,7 +859,7 @@ Please return to this website; as we get closer to the date, we will update it w
 /* The live sample. review.js reads the reviewer's saved review when this page opens, again every 20 seconds while it is on
    screen and whenever the reviewer comes back to it, and tells this page with an lr-review-data event. This draws it:
    the homepage order, sections taken off, the tile order, any words typed under Edit words, and the notes. Until a review
-   arrives the page shows the order it was built with. The Lewis crest stays centered above Welcome (Vincent's note, Nov 23).
+   arrives the page shows the order it was built with. The Lewis crest stays centered above Welcome (Vincent's note, Nov 23); since Nov 30 it is his animated crest.
    The paragraph on past reunions (reunion.past), the film strip and the callout boxes (welcome.callout, reunion.callout) are
    from Vincent's email of Nov 27; a callout typed empty on 2. Homepage order is left out, like any other words. The
    section's album heading and its two cards, looking back and looking ahead (Vincent's choice, Nov 28), have words of
