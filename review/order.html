@@ -452,10 +452,12 @@ function splitSec(id, ps, more) {
   return '<div class="section" data-sec="' + id + '"><div class="split"><div><div class="kicker">' + ev(id, 'kicker') + '</div><h2>' + ev(id, 'heading') + '</h2></div><div>' +
     ps.map(function (k) { return para(id, k); }).join('') + '</div></div>' + (more || '') + '</div>';
 }
-/* The film strip: 1985, 2008 (front and back) and the 2027 flyer. It stands still here; on 1. Sample it runs across the screen. */
-var REEL = ['reunion-1985-hat.webp?v=20261128b', 'reunion-2008-shirt-front.webp?v=20261128b', 'reunion-2008-shirt-back.webp?v=20261128b', 'reunion-2027-flyer.webp?v=20261128'];
+/* The film strip: 1985, 2008 (front and back), Lewis Family Love (three), New Orleans 2023, the family sayings, and the 2027 flyer. It stands still here; on 1. Sample it runs across the screen. */
+var REEL = ['reunion-1985-hat.webp?v=20261128b', 'reunion-2008-shirt-front.webp?v=20261128b', 'reunion-2008-shirt-back.webp?v=20261128b',
+  'reunion-love-heart.webp?v=20261129', 'reunion-love-10th.webp?v=20261129', 'reunion-love-together.webp?v=20261129', 'reunion-2023-legacy.webp?v=20261129',
+  'reunion-family-quotes.webp?v=20261129', 'reunion-2027-flyer.webp?v=20261128'];
 function reel() {
-  return '<div class="reel">' + REEL.concat(REEL).map(function (n) { return '<img src="../assets/' + n + '" alt=""' + (/flyer/.test(n) ? ' class="tall"' : '') + '>'; }).join('') + '</div>';
+  return '<div class="reel">' + REEL.concat(REEL).map(function (n) { return '<img src="../assets/' + n + '" alt=""' + (/flyer|legacy/.test(n) ? ' class="tall"' : '') + '>'; }).join('') + '</div>';
 }
 /* One of the two cards under the album, looking back (the past reunions) or looking ahead (Fresno). */
 function era(n, cls, kicker, heading, body) {
