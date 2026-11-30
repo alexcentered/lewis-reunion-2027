@@ -4,6 +4,8 @@
    the reviewer can stop and come back on any device, and the committee sees each change in the Sheet. */
 (function () {
   'use strict';
+  // register.html?view=sample, shown inside 1. Sample: that page loads the review and sends it in; nothing to do here.
+  if (document.documentElement.classList.contains('rv-view')) return;
   var STATE = { order: 'lewis-homepage-order-v1', wording: 'lewis-email-wording-v1', register: 'lewis-registration-wording-v1' };
   var KEY_STORE = 'lr-review-key', SYNCED = 'lr-review-synced', SYNCED_FOR = 'lr-review-synced-for';   // the last two: older version of this page
   var PAGES = [['index.html', 'Start', 'home'], ['sample.html', '1. Sample', 'sample'], ['order.html', '2. <span class="rv-long">Homepage </span>order', 'order'],
