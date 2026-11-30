@@ -48,6 +48,8 @@ When you change `Code.gs` later:
 
 This keeps the same `/exec` URL while deploying the updated code.
 
+**Two homepages: v1 and v2.** `lewisfamilyroots.com/v2/` is Vincent's version of the website (his homepage and his wording on the Register and My Registration pages, without the review notes); it works fully, registration included. Which one opens at `lewisfamilyroots.com` is the `live` line in `config.js`: `'v1'` (the current site) or `'v2'`. Change the word, commit, and within about ten minutes the main address opens the other one, keeping family links and private links working. Both stay online: `/v2/` always shows v2 and `/?v1` always shows v1. Vincent's review pages (`/review/`) are not affected.
+
 **Turning tabs on.** The site opens with only Home, The Reunion, Register and My Registration. To turn on Our Family, Photos or Marketplace, add `'family'`, `'photos'` or `'market'` to the `sections` line in `config.js` and commit; remove the word to hide the tab again.
 
 Photo sharing has an on/off switch in two places (Config tab `photosEnabled` and `config.js`). See **[TESTING.md](TESTING.md)** for how to turn it on and check it, for the email and codes checklist, and for checking a committee update.
