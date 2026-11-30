@@ -18,6 +18,18 @@
 <meta property="og:image:alt" content="The Lewis Family Reunion 2027 medallion: From Their Roots, We Rise">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#173d2a">
+<!-- live-switch: config.js says which homepage is live (live: 'v1' or 'v2'). With 'v2' this page sends visitors on to v2/,
+     keeping ?c= (the family code), ?t= (a private link) and the #place. ?v1 keeps this tab on this page. v2/build.mjs
+     leaves this block out of v2/index.html. -->
+<script src="config.js?v=20261130"></script>
+<script>
+(function(){
+  var stay = /[?&]v1(=|&|$)/.test(location.search);
+  try { if (stay) sessionStorage.setItem('lr-v1', '1'); else stay = sessionStorage.getItem('lr-v1') === '1'; } catch (e) {}
+  if ((window.LR || {}).live === 'v2' && !stay) location.replace('v2/' + location.search + location.hash);
+})();
+</script>
+<!-- /live-switch -->
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1032,7 +1044,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <div class="toast" id="toast" role="alert" hidden></div>
 <script src="tree-engine.js?v=20261109"></script>
 <script src="tree.js?v=20261109"></script>
-<script src="config.js?v=20261124"></script>
-<script src="app.js?v=20261124b"></script>
+<script src="app.js?v=20261130"></script>
 </body>
 </html>

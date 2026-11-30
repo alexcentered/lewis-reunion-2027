@@ -16,6 +16,9 @@ const SECTIONS = (window.LR && Array.isArray(window.LR.sections)) ? window.LR.se
 const live = v => v === 'home' || !SECTIONS || SECTIONS.includes(v);
 /* config.js may limit which founding lines the Register branch list offers. No list means every line. */
 const REG_LINES = (window.LR && Array.isArray(window.LR.registerLines)) ? window.LR.registerLines.map(String) : null;
+/* Optional wording for a few lines this script writes, set by a page before it loads this script (v2/index.html sets it,
+   from Vincent's review). Plain text. Without it, the wording below is used. */
+const WORDS = window.LR_WORDS || {};
 /* Link mode: on a Claude page, which cannot call the backend in the background. Family data is built into the page,
    and the Register button opens the backend's sign-up URL in a new tab, which records the row and confirms it. */
 const EMB = (window.LR && window.LR.embedded) || null;
@@ -181,7 +184,7 @@ function renderGates(){
         <div class="row"><button type="button" class="btn" data-gate-retry>Try again</button></div>`;
       return;
     }
-    g.innerHTML = `<h3>Family members only</h3><p>${S.codeBad ? 'That family code did not work. ' : ''}This part of the site is for Lewis family. Open the link the reunion committee sent you, or enter the family code from it.</p>
+    g.innerHTML = `<h3>Family members only</h3><p>${S.codeBad ? 'That family code did not work. ' : ''}${esc(WORDS.gateText || 'This part of the site is for Lewis family. Open the link the reunion committee sent you, or enter the family code from it.')}</p>
       <div class="row"><input type="text" id="gate-in-${i}" placeholder="Family code" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Family code" style="flex:1;min-width:200px;max-width:340px"><button type="button" class="btn" data-gate-go="${i}">Continue</button></div>
       <div class="msg err" data-gate-msg role="alert"></div>
       <p class="hint" style="margin:4px 0 0" data-gate-contact>${gateContact()}</p>
@@ -250,7 +253,7 @@ function renderInfo(){
   /* Home, step 2: name the ways to pay once the family code has loaded them. The handles themselves stay on My Registration. */
   const names = [p.zelle && 'Zelle', p.cashapp && 'Cash App', p.venmo && 'Venmo', p.paypal && 'PayPal'].filter(Boolean);
   if (homePay) homePay.textContent = 'Send your fees ' + (names.length ? 'by ' + names.join(names.length > 2 ? ', ' : ' or ') : 'to the committee') + ', then report the payment on My Registration. The committee confirms it and emails you a receipt.';
-  const how = ways.length ? 'Send payment by ' + ways.join(' · ') + '.' : 'The committee will post where to send payment.';
+  const how = (ways.length ? 'Send payment by ' + ways.join(' · ') + '.' : 'The committee will post where to send payment.') + (WORDS.payHowMore ? ' ' + WORDS.payHowMore : '');
   $('#payHow').textContent = how + (p.verifier ? ' ' + p.verifier + ' confirms each payment.' : '') + (i.deadline ? ' Due by ' + fmtDate(i.deadline) + '.' : '');
   $('#faqPay').textContent = 'Pay the committee using the method posted on your My Registration page. Then report the payment there. Your balance updates once ' + (p.verifier || "the committee's payment verifier") + ' confirms the money arrived. Until then it shows as “awaiting confirmation.”';
   renderAgenda(); updateSummary(); renderCounts();
@@ -334,7 +337,7 @@ function renderAttendees(){
     <div class="nm"><label for="a-n${i}">Full name</label><input id="a-n${i}" data-i="${i}" data-k="name" value="${esc(a.name)}"></div>
     <div><label for="a-b${i}">Age group</label><select id="a-b${i}" data-i="${i}" data-k="band">${FEE_BANDS.map(b => `<option value="${b.key}" ${a.band === b.key ? 'selected' : ''}>${b.pick}</option>`).join('')}</select></div>
     <div><label for="a-a${i}">Age</label><input id="a-a${i}" data-i="${i}" data-k="age" inputmode="numeric" value="${esc(a.age)}"></div>
-    <div><label for="a-s${i}">T-shirt</label><select id="a-s${i}" data-i="${i}" data-k="shirt"><option value="">Size</option>${SHIRTS.map(s => `<option ${a.shirt === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div><label for="a-s${i}">${esc(WORDS.shirtLabel || 'T-shirt')}</label><select id="a-s${i}" data-i="${i}" data-k="shirt"><option value="">Size</option>${SHIRTS.map(s => `<option ${a.shirt === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <div>${i ? `<button type="button" class="btn quiet sm" data-rm="${i}" aria-label="Remove person ${i + 1}">Remove</button>` : ''}</div>
     <div class="diet"><label for="a-d${i}">Dietary needs</label><select id="a-d${i}" data-i="${i}" data-k="diet"><option value="">None</option>${DIETS.map(d => `<option ${a.diet === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div></div>`).join('');
   updateSummary();
@@ -520,7 +523,7 @@ $('#regForm').addEventListener('submit', async e => {
     say(msg, was ? 'Saved.' : 'You are registered.', true);
     if (!was){
       const d = $('#regDone'); d.hidden = false;
-      d.innerHTML = `<h3>You're registered. Welcome home.</h3><p class="hint">We emailed your private link to ${esc(r.email)}. Use it to come back, change your registration and report payments. This device will remember you too.</p><div class="linkbox">${esc(privateLink())}</div><div class="row"><button type="button" class="btn quiet sm" id="copyLink">Copy my link</button><a class="btn sm" href="#me">Go to My Registration</a></div>
+      d.innerHTML = `<h3>You're registered. Welcome home.</h3><p class="hint">${WORDS.doneText ? esc(WORDS.doneText).split('[their email]').join(esc(r.email)) : 'We emailed your private link to ' + esc(r.email) + '. Use it to come back, change your registration and report payments. This device will remember you too.'}</p><div class="linkbox">${esc(privateLink())}</div><div class="row"><button type="button" class="btn quiet sm" id="copyLink">Copy my link</button><a class="btn sm" href="#me">Go to My Registration</a></div>
         <p class="hint" style="margin-top:18px">If the link does not open, type these two codes on <a href="#me">My Registration</a>. They are in your email too.</p>
         <div class="row" style="margin-top:8px"><span class="hint" style="min-width:140px">Family code</span><b class="num" style="font-weight:500">${esc(S.code)}</b><button type="button" class="btn quiet sm" id="copyCode">Copy</button></div>
         <div class="row" style="margin-top:8px"><span class="hint" style="min-width:140px">Registration code</span><b class="num" style="font-weight:500;word-break:break-all">${esc(groupCode(S.token))}</b><button type="button" class="btn quiet sm" id="copyToken">Copy</button></div>`;

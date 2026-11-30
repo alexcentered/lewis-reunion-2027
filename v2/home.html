@@ -1,0 +1,168 @@
+<!-- v2 HOME: Vincent's homepage, from his review (Reviews tab, Nov 29-30, 2026) with his order and words and without the
+     review notes. v2/build.mjs puts this in place of the live homepage section to make v2/index.html. Paths are
+     relative to v2/. Order: Welcome, the family quote, the 2027 Family Reunion, the reunion hotel, Why we're doing this,
+     the welcome banner, Households on the list, Questions and answers. -->
+<section data-view="home" class="v2-home">
+  <div class="ticker" id="ticker" role="region" aria-label="Coming up">
+    <div class="wrap tk-in">
+      <span class="tk-tag">From Their Roots, <b>We Rise</b></span>
+      <div class="tk-film"><ul class="tk-track" id="tkTrack" aria-label="Upcoming dates"></ul></div>
+      <button type="button" class="tk-pause" aria-pressed="false">Pause</button>
+      <a class="btn tk-cta" href="#reunion">Reunion details <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="section welcome">
+      <picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/lewis-family-crest-reveal-still.webp?v=20261130" type="image/webp"><source media="(prefers-reduced-motion: reduce)" srcset="../assets/lewis-family-crest-reveal-still.jpg?v=20261130"><source srcset="../assets/lewis-family-crest-reveal.webp?v=20261130" type="image/webp"><img class="welcome-crest reveal" src="../assets/lewis-family-crest-reveal.gif?v=20261130" width="437" height="389" alt="The Lewis Family Crest, Ludovicus: a gold shield of nine panels. Its labels read Mask for Mardi Gras, Card Deck, Heart for love, Castle for home, Man and Woman for family, Olive Branch for peace, Lion for strength, Mobile, AL, MPHOM, and Lewis (Latin) for famous warrior." decoding="async"></picture>
+      <div class="split">
+        <div>
+          <div class="kicker">Welcome</div>
+          <h2>Welcome to the Lewis Family Roots Website.</h2>
+        </div>
+        <div>
+          <p class="lead">A website rooted in our family legacy and its generational strengths… If you are here, it's because you belong. If you are here, it is because you matter, and your presence is a testament to the branch of the Lewis Family roots you are part of and have contributed to.</p>
+          <p class="lead">A place with humble beginnings, rooted in “The Bottom” of Mobile, Alabama, born of John and Anna Mary Lewis and the 13 children they brought into this world. This website is designed to be generational, with a torch passed to maintain our legacy through the generations of aunts, uncles, and the vast number of cousins who have spanned the globe. We are the Lewis family.</p>
+          <p class="callout">A place with humble beginnings, born of John and Anna Mary Lewis and the 13 children they brought into this world.</p>
+          <p class="lead">Please continue to come back, as this website will evolve to include your pictures, your stories, an interactive family tree, and a marketplace. Its design is to grow through the years with videos, testimonials, and memorials of our past loved ones. Its design is intentional because you matter!</p>
+          <p class="lead">Thank you for stopping by.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="opening">
+      <p class="quote">“Somehow, some way, your foundation is Lewis, and you belong here.”</p>
+      <cite>Globally, we are united, no matter if you hail from the vast list of California cousins, Texas cousins, Mobile cousins, or East Coast cousins: We are one family.</cite>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="section">
+      <div class="split">
+        <div>
+          <div class="kicker">The 2027 Family Reunion</div>
+          <h2 class="strong-head">Our first order of business.</h2>
+        </div>
+        <div>
+          <p class="lead">Our first order of business for this site is to intentionally plan a get-together, but not just any get-together, a Reunion. It is more than our usual get-together with food, cards, and dancing. This reunion is intentional in its purpose. It's true, we as a family have come together for holidays, birthdays, sporting events, and special occasions, where we have connected and made some memories. We have joined our prayers together for the passing of our loved ones, but those get-togethers we respectfully designed to send our loved ones off to heaven, where we know a Lewis party is continually being held. But this reunion is to reach the family members on all coasts, and all countries, with the one purpose of gathering, sharing our stories, meeting the old and new generations of our families, to learn from each other, to share our successes and failures, to plant seeds for our legacy, and to purposefully unite our family to make us strong. It's true that pictures are an amazing way to see the triumphs of our family, but nothing, and I say nothing, takes away the physical presence of seeing your family member, being able to hug them, cry with them, and love them, and that’s the purpose of the 2027 Family Reunion.</p>
+          <p class="callout">Nothing, and I say nothing, takes away the physical presence of seeing your family member, being able to hug them, cry with them, and love them.</p>
+        </div>
+      </div>
+    </div>
+    <div class="album">
+      <div class="kicker">From the family album</div>
+      <h3 class="album-title">Reunions through the years</h3>
+      <!-- v2.js adds the copies that keep the strip full. -->
+      <figure class="reel" aria-labelledby="reelCap">
+        <div class="reel-film">
+          <ul class="reel-track">
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-1985-hat.webp?v=20261128b" type="image/webp"><img src="../assets/reunion-1985-hat.jpg?v=20261128b" width="640" height="640" alt="The 1985 reunion hat: a red and cream cap that reads Lewis Reunion 85." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">1985 · Reunion hat</span></li>
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-2008-shirt-front.webp?v=20261128b" type="image/webp"><img src="../assets/reunion-2008-shirt-front.jpg?v=20261128b" width="640" height="640" alt="The 2008 reunion T-shirt, front: maroon, with Lewis Family Reunion 2008, Remember, Renew, Celebrate in small gold letters on the chest." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">2008 · Shirt, front</span></li>
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-2008-shirt-back.webp?v=20261128b" type="image/webp"><img src="../assets/reunion-2008-shirt-back.jpg?v=20261128b" width="640" height="640" alt="The 2008 reunion T-shirt, back: Lewis Family Reunion 2008, Remember, Renew, Celebrate in large gold letters." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">2008 · Shirt, back</span></li>
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-love-heart.webp?v=20261129" type="image/webp"><img src="../assets/reunion-love-heart.jpg?v=20261129" width="640" height="640" alt="Lewis Family Love in white letters inside a heart of orange, purple and blue smoke." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">Lewis Family Love</span></li>
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-love-10th.webp?v=20261129" type="image/webp"><img src="../assets/reunion-love-10th.jpg?v=20261129" width="640" height="640" alt="Flyer for the 10th Annual Lewis Family Love, a weekend from Friday to Sunday, inside the same smoke heart. The cost to cover the entire weekend was $75.00 per adult." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">10th Family Love</span></li>
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-love-together.webp?v=20261129" type="image/webp"><img src="../assets/reunion-love-together.jpg?v=20261129" width="640" height="640" alt="Three group photos of the family at past gatherings, many in matching yellow and black shirts, above family sayings: Together we make a family, Family is forever, and Where life begins and love never ends." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">Family together</span></li>
+            <li class="reel-frame tall"><picture><source srcset="../assets/reunion-2023-legacy.webp?v=20261129" type="image/webp"><img src="../assets/reunion-2023-legacy.jpg?v=20261129" width="400" height="600" alt="Legacy: Lewis and Green Family Reunion, A Gathering of Generations, New Orleans 2023, June 16 to 18, 2023." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">2023 · New Orleans</span></li>
+            <li class="reel-frame"><picture><source srcset="../assets/reunion-family-quotes.webp?v=20261129" type="image/webp"><img src="../assets/reunion-family-quotes.jpg?v=20261129" width="640" height="640" alt="Four family sayings: The love of a family is God’s greatest blessing; Family, a little bit of crazy, a little bit of loud and a whole lot of love; Our family, a circle of strength and love, founded on faith, joined by love, kept by God, together forever; Being a family means you will love and be loved for the rest of your life, no matter what." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">Family is forever</span></li>
+            <li class="reel-frame tall"><picture><source srcset="../assets/reunion-2027-flyer.webp?v=20261128" type="image/webp"><img src="../assets/reunion-2027-flyer.jpg?v=20261128" width="400" height="600" alt="The 2027 reunion flyer: Lewis Family Reunion 2027, From Their Roots, We Rise, in Fresno, California, with hotel check-in on Friday, 2 July 2027, the Home2 Suites hotel and its group rate, and the Friday, Saturday and Sunday event locations." loading="lazy" decoding="async"></picture><span class="reel-mark" aria-hidden="true">2027 · Fresno</span></li>
+          </ul>
+        </div>
+        <div class="reel-bar"><span class="reel-cap" id="reelCap">Pictured: the 1985 and 2008 reunions, Lewis Family Love, New Orleans 2023, and the 2027 flyer</span><button type="button" class="btn quiet sm reel-btn">Pause</button></div>
+      </figure>
+    </div>
+    <div class="eras">
+      <div class="era era-back">
+        <div class="kicker"><span class="num">01</span> · Looking back</div>
+        <h3>We’ve gathered before.</h3>
+        <p class="lead">We've had reunions in the past: the 1985 Reunion (pictured) and the 2008 Reunion (pictured), as well as many smaller reunions on each coast by smaller groups of family members. This 2027 reunion is attempting to reach all of us, everywhere we are, to intentionally get together in one place in 2027.</p>
+      </div>
+      <div class="era era-ahead">
+        <div class="kicker"><span class="num">02</span> · Looking ahead</div>
+        <h3>See you in Fresno.</h3>
+        <p class="lead">It is planned in Fresno, California, where our oldest living Lewis resides. It will span 4 days, from Friday, 2 July 2027 through Monday, 5 July 2027, and will offer plenty of opportunities to connect, share, laugh, and pay homage to the roots of the 13 generations of families who have contributed to the hundreds of branches that make up the Lewis Family that you are a part of.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="section">
+      <div class="section-head"><div><div class="kicker">Don't know where to stay</div><h2>The family reunion hotel</h2></div></div>
+      <div class="card hotel-card">
+        <h3>Home2 Suites by Hilton Fresno Northwest</h3>
+        <p>6965 W. Farrington Avenue, Fresno, CA 93722 · <a href="tel:+15595128410">(559) 512-8410</a></p>
+        <p>Group rate: group code 501, hotel code FATNOHT. - Maximum participation is requested for this group rate. As you book your hotel, please check that the dates are July 2 - July 5th 2027</p>
+        <div class="hotel-book"><a class="btn" href="https://links.h6.hilton.com/f/a/gVrthSNXDInB_qIqPGbmIg~~/AAQRxRA~/Qvz0rkHNmu0UiaZ2G7uh6_ufYBCgu4yOvNegvIpmgIWl0jKlTA168t_VsKMW5ugkXQkXapIuTGCL83aN6UUB5pUz8qmlchMcAaUsKLM_NhovhhiRPMkwtUdf0yVqyr1giqddNMgDOQvyIDkgRX-vRFQL_qCalQi0D9AeQUUQnppph8zrNVAFwt8m99DVpRHB2PNdcMvttZDI4hXEaznuTEAz6sizYkwNwy34hNGC1yHrNFZvrxXlqVv_8BwmoJ458YiRBxW2Cacu_sSSfyuVEnywTaX1u5VEs7005d47iCRg4zJdKLBic5Ni-PRz7wE2GdyzqFAhB3FM6XtrafeVnItntKLvxkwR-b_XvOYOzrm9itivlFUAQNQ0E9Mx0nQjKaCG0v9f44S5fFohHq-FK1WFfRBysN-EaBC3xnrvlmjLa5ji0NjVxyyP0i_K-aHiSlqffFhBuLIjkE3SZMFZfydZQ_inw2dg4iDGLMVBoWKtTV8NqehqNG4QlDdf2lWZKjyUHtM1oL8Bn0RDxpoZvrSFOg4JNRw0K2BrxxhxDuXN1CIEFHbv5iHGYjh_9yez" target="_blank" rel="noopener">Book your room at the family rate</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="section">
+      <div class="split">
+        <div>
+          <div class="kicker">Why we're doing this</div>
+          <h2 class="strong-head">Family can be as close as ten buildings away, and never know it.</h2>
+        </div>
+        <div>
+          <p class="lead">Unknown family members are everywhere. There is a story of two cousins who spent years working on the same Air Force base in San Antonio, about 10 buildings apart, without knowing that "family" was that close. By the time they were introduced through other cousins, they had about a year together before one was transferred to Japan.</p>
+          <p class="lead">Another benefit of knowing your family is that this one time, a cousin's daughter was stranded at LAX after a trip abroad. Through a myriad of phone calls from many states away, a chain of relatives rallied together to get her picked up at the airport and home safely to Las Vegas. The power of family. Later, she learned of family in the Dallas–Fort Worth area who gladly welcomed her to their Thanksgiving table.</p>
+          <p class="callout">The power of family.</p>
+          <p class="lead">Registering for this reunion is the first step in creating/updating your, our, and everyone's family directory. It will be kept here after the reunion and accessible to all family members, so you know if you have family closer than ten buildings away</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+      <div class="when">July 2 – 5, 2027 · Fresno, California</div>
+      <div class="hero-title">
+        <h1>Lewis Family Reunion <i>2027</i></h1>
+      </div>
+      <p class="lead">Let's be intentional and meet up in Fresno, California, to celebrate our connections and reconnect with the roots that make up our family. Let's meet the oldest and youngest of our family. The ones you know and the ones you have yet to meet, and to update your branch on the family tree.</p>
+      <div class="count">
+        <div><b class="num" id="cdDays">—</b><span>days to go</span></div>
+        <div id="cdHousesBox" hidden><b class="num" id="cdHouses">—</b><span id="cdHousesLabel">households on the list</span></div>
+        <div id="cdBranchesBox" hidden><b class="num" id="cdBranches">—</b><span id="cdBranchesLabel">branches represented</span></div>
+      </div>
+      <div class="row">
+        <a class="btn" href="#register">Register your household</a>
+        <a class="btn quiet" href="#reunion">See the reunion schedule</a>
+      </div>
+      <div class="banner" id="accessBanner" hidden></div>
+      </div>
+      <img class="hero-logo" src="../assets/reunion-logo.png?v=20261125a" width="640" height="640" alt="From Their Roots, We Rise. Honoring our heritage, celebrating our journey, building our legacy. Lewis Family Reunion 2027." loading="lazy" decoding="async">
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="section">
+      <div class="section-head">
+        <div><div class="kicker">Who’s going to be there?</div><h2>Family Tree Households on the list</h2>
+        <p>Help us build reunion interest by allowing us to celebrate your intentional planning by placing your family branch name here on the list of who's coming. Contact details are never shown.</p></div>
+      </div>
+      <div class="gate" data-gate hidden></div>
+      <div class="roll" id="roll"><p class="empty">No households yet. Be the first one on the list.</p></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="section">
+      <div class="section-head"><div><div class="kicker">Questions and answers</div><h2>Frequently asked questions</h2></div></div>
+      <div class="faq-list">
+        <details><summary>How do I pay?</summary><p class="a">Three options are available: 1. Use Zelle, 2. Use Cash App, 3. Pay by check. All instructions to pay will be sent via email once a completed registration is submitted.</p></details>
+        <details><summary>What does my registration fee cover?</summary><p class="a">Your registration payment collectively pays for the venues, food, vendors, and merchandise.</p></details>
+        <details><summary>Who can register?</summary><p class="a">Everyone can register, but we were targeting households so they can help pass the reunion information up and down their family branches. They know where their family resides and can reach them.</p></details>
+        <details><summary>Can I change my registration later?</summary><p class="a">Yes, once registered, you will receive an email from the reunion committee with a unique household number and direct link to your registration. You can make changes to your reservation there.</p></details>
+        <details><summary>What should I bring?</summary><p class="a">As many family members of your branch as are able to attend. Our goal is 75-100 family members, but we need your help reaching your family members.</p></details>
+        <details><summary>When is the last day to register?</summary><p class="a">1 Jun 2027 to secure food and merchandise. We hope you will not wait until the last day to register and will take advantage of the payment options.</p></details>
+        <details><summary>What are some nearby restaurants, bars, stores, etc., near the hotel?</summary><p class="a">The hotel is located near downtown, providing many opportunities. In short, too many to list.</p></details>
+        <details><summary>Who can I contact throughout the weekend?</summary><p class="a">We will provide a final contact email with this information as we get closer to the reunion date. Until then, please contact your household branch.</p></details>
+        <details><summary>What optional activities can I participate in if I have a later outgoing flight on Monday?</summary><p class="a">Please return to this website; as we get closer to the date, we will update it with opportunities.</p></details>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,113 @@
+/* v2: Vincent's homepage. Loaded after the live site's own styles; everything here is for the Home view (.v2-home).
+   Taken from review/sample.html, without the review's notes and banner. */
+
+/* One text size for everything but the headings (Vincent, Nov 29). */
+.v2-home .lead{font-size:1rem}
+
+/* The ticker: the theme, what is coming up (dates still ahead, soonest first) and a button to the reunion details. The words
+   run right to left; a device set to reduce motion gets them standing still, to scroll by hand. */
+.ticker{background:var(--accent);color:var(--on-accent);border-bottom:1px solid color-mix(in oklab,var(--on-accent) 18%,transparent)}
+.tk-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"tag film pause cta";align-items:center;gap:10px 16px;min-height:58px;padding-top:8px;padding-bottom:8px}
+.tk-tag{grid-area:tag;font:600 1.02rem/1.15 var(--display);white-space:nowrap;letter-spacing:.01em}
+.tk-tag b{font-style:italic;font-weight:600;display:inline-block;transform-origin:50% 100%}
+.fx .tk-tag b{animation:tk-rise 3.6s cubic-bezier(.2,.7,.2,1) infinite}
+@keyframes tk-rise{0%,62%,100%{transform:none}74%{transform:translateY(-4px)}86%{transform:translateY(0)}}
+.tk-film{grid-area:film;position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
+.tk-track{display:flex;width:max-content;margin:0;padding:0;list-style:none}
+.tk-track li{flex:none;display:flex;align-items:baseline;gap:8px;padding:0 22px 0 0;font-size:.92rem;white-space:nowrap}
+.tk-track li::after{content:"\25C6";margin-left:14px;font-size:.6rem;opacity:.55}
+.tk-when{font:500 .74rem var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.tk-now .tk-when{opacity:1;font-weight:600}
+.ticker.run .tk-track{animation:reel-roll 60s linear infinite;will-change:transform}
+.ticker.run .tk-film:hover .tk-track,.ticker.run .tk-film:focus-within .tk-track,.ticker.paused .tk-track{animation-play-state:paused}
+.ticker:not(.run) .tk-film{overflow-x:auto;scrollbar-width:none}
+.ticker:not(.run) .tk-pause{display:none}
+.tk-pause{grid-area:pause;justify-self:end;font:500 .74rem var(--mono);letter-spacing:.08em;text-transform:uppercase;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid color-mix(in oklab,var(--on-accent) 40%,transparent);background:transparent;color:inherit;cursor:pointer}
+.tk-cta{grid-area:cta;background:var(--on-accent);color:var(--accent);border-color:var(--on-accent);min-height:40px;white-space:nowrap}
+.tk-cta:hover{filter:brightness(.96)}
+@media(max-width:760px){.tk-in{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tag cta" "film pause"}.tk-tag{white-space:normal;font-size:.98rem}.tk-cta{min-height:38px;padding:0 14px;font-size:.88rem}}
+@media(prefers-reduced-motion:reduce){.ticker.run .tk-track,.fx .tk-tag b{animation:none}}
+
+/* Welcome: the animated Lewis Family Crest, centered above the words. A device set to reduce motion gets it standing still. */
+.welcome>picture{display:block}
+.welcome-crest{display:block;width:clamp(190px,24vw,288px);height:auto;margin:0 auto 32px}
+.welcome-crest.reveal{width:min(100%,437px);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.22),0 0 0 1px var(--line)}
+
+/* The family quote, centered. */
+.opening{padding:44px 0 8px;text-align:center}
+.opening .quote{margin:0 auto;max-width:24ch}
+.opening cite{display:block;margin-top:14px;font:400 1rem/1.6 var(--body);color:var(--muted);font-style:normal;max-width:60ch;margin-left:auto;margin-right:auto}
+
+/* Callout boxes: a line lifted from the paragraph above, set large. */
+.callout{position:relative;margin:26px 0;padding:20px 22px 21px 26px;border:1px solid color-mix(in oklab,var(--accent-text) 34%,transparent);border-radius:4px 14px 14px 4px;background:color-mix(in oklab,var(--accent-text) 9%,transparent);font:italic 600 clamp(1.32rem,2.7vw,1.62rem)/1.34 var(--display);color:var(--text);text-wrap:pretty;overflow:hidden}
+.callout::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent-text);transform-origin:top}
+/* Moving parts only when the device allows motion and the script is running (html.fx). */
+.fx .callout{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.fx .callout::before{transform:scaleY(0);transition:transform .8s .25s cubic-bezier(.2,.7,.2,1)}
+.fx .callout.seen{opacity:1;transform:none}
+.fx .callout.seen::before{transform:none}
+.strong-head{position:relative;padding-bottom:16px}
+.strong-head::after{content:"";position:absolute;left:0;bottom:0;width:min(120px,40%);height:4px;border-radius:2px;background:var(--accent-text);transform-origin:left}
+.fx .strong-head{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.fx .strong-head::after{transform:scaleX(0);transition:transform .9s .35s cubic-bezier(.2,.7,.2,1)}
+.fx .strong-head.seen{opacity:1;transform:none}
+.fx .strong-head.seen::after{transform:none}
+
+/* The film strip of past reunions (see review/sample.html for the full notes). */
+.reel{--s:152px;--gap:16px;--edge:24px;--film-tone:linear-gradient(180deg,#4f3a28,#644a35 22%,#6e533b 50%,#644a35 78%,#4f3a28);--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .86 0 0 0 0 .7 0 0 0 0 .5 0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");--perf:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><rect x='21' y='29' width='58' height='42' rx='15' ry='19' fill='%23efe8d9'/></svg>");margin:34px 0 0}
+@media(min-width:600px){.reel{--s:184px}}
+@media(min-width:1000px){.reel{--s:224px}}
+.reel-film{position:relative;overflow:hidden}
+.reel-film::before,.reel:not(.run) .reel-track::before{content:"";position:absolute;inset:0;background:var(--grain) 0 0 / 160px 160px,var(--film-tone)}
+.reel:not(.run) .reel-film::before{display:none}
+.reel:not(.run) .reel-track{position:relative}
+.reel:not(.run) .reel-track::before{z-index:-1}
+[data-mode="light"] .reel-film::before,[data-mode="light"] .reel-track::before{mix-blend-mode:multiply}
+.reel-track{display:flex;width:max-content;margin:0;padding:0;list-style:none}
+.reel-frame{flex:none;width:calc(var(--s) + var(--gap));padding:var(--edge) calc(var(--gap) / 2);background:var(--perf) left top / 12.5% var(--edge) repeat-x,var(--perf) left bottom / 12.5% var(--edge) repeat-x}
+.reel-frame img{display:block;width:var(--s);height:var(--s);object-fit:cover;filter:drop-shadow(0 3px 4px rgba(28,16,8,.3))}
+.reel-mark{display:block;margin-top:7px;font:500 .66rem/14px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:rgba(248,241,226,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reel.run .reel-track{animation:reel-roll 54s linear infinite;will-change:transform}
+.reel.run .reel-film:hover .reel-track,.reel.paused .reel-track,.reel.off .reel-track{animation-play-state:paused}
+@keyframes reel-roll{to{transform:translateX(-50%)}}
+.reel:not(.run) .reel-film{overflow-x:auto}
+.reel:not(.run) .reel-track{margin:0 auto}
+.reel:not(.run) .reel-btn{display:none}
+.reel-bar{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;min-height:48px;padding-top:12px}
+.reel-cap{flex:1 1 12em;min-width:0;font:500 .74rem/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-2)}
+.reel-btn{flex:none}
+@media(prefers-reduced-motion:reduce){.reel.run .reel-track{animation:none}}
+.reel-frame.tall{width:calc((var(--s) + var(--gap)) * .75);background-size:calc(100% / 6) var(--edge)}
+.reel-frame.tall img{width:calc(var(--s) * 2 / 3);margin:0 auto;border-radius:2px}
+
+/* The 2027 Family Reunion: the film under its own heading, then two cards, looking back and ahead. */
+.album{margin-top:40px}
+.album .reel{margin-top:22px}
+.album-title{font:600 clamp(1.6rem,3.4vw,2.3rem)/1.1 var(--display);letter-spacing:-.01em;margin:0}
+.eras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:30px}
+@media(max-width:860px){.eras{grid-template-columns:1fr}}
+.era{padding:24px 24px 20px;border:1px solid var(--line);border-top:3px solid var(--accent-2);border-radius:var(--r);background:var(--surface)}
+[data-mode="light"] .era{box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.era-ahead{border-top-color:var(--accent-text)}
+.era .kicker{margin-bottom:10px}
+.era h3{font:600 clamp(1.5rem,2.8vw,1.95rem)/1.12 var(--display);letter-spacing:-.01em;margin:0 0 12px}
+
+/* The reunion hotel. */
+.hotel-card{max-width:560px}
+.hotel-card h3{margin:0;font:600 1.25rem/1.2 var(--display)}
+.hotel-card p{color:var(--muted);margin:.5em 0 0}
+.hotel-card a[href^="tel:"]{color:inherit}
+.hotel-book{margin-top:16px}
+
+/* The welcome banner: the reunion logo in its original colors, beside the words; above them on a phone. */
+.v2-home .hero-logo{display:block;width:100%;height:auto}
+@media(max-width:860px){.v2-home .hero-logo{display:block;order:-1;width:min(320px,76vw);margin:0 auto 8px}}
+
+/* Questions and answers: tap a question to open its answer. */
+.faq-list{border-top:1px solid var(--line)}
+.faq-list details{border-top:0;border-bottom:1px solid var(--line);padding:0}
+.faq-list summary{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:16px 2px;cursor:pointer;list-style:none;font-weight:500}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";flex:none;font:500 1.2rem/1.3 var(--mono);color:var(--accent-text);transition:transform .2s}
+.faq-list details[open] summary::after{transform:rotate(45deg)}
+.faq-list .a{margin:0;padding:0 2px 18px;color:var(--muted);max-width:68ch}
