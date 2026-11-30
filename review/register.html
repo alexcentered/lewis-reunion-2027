@@ -171,9 +171,22 @@
     .site .step, .site .card { padding:18px; }
   }
 </style>
+<style>
+  /* View mode (register.html?view=sample, inside 1. Sample): the drawings only, read-only, with the review's words and notes. */
+  .rv-view body { background:transparent; }
+  .rv-view header, .rv-view .how, .rv-view .toc, .rv-view .general, .rv-view footer, .rv-view .was { display:none !important; }
+  .rv-view main { padding:0 0 8px; }
+  .rv-view h2.screen { margin-top:30px; }
+  .rv-view h2.screen:first-of-type { margin-top:4px; }
+  .rv-view .theirs { background:none; box-shadow:none; }
+  .rv-view :is(.site, .mail) [data-k] { text-decoration:none; cursor:auto; }
+  .rv-vnote { font:15px/1.45 Georgia, "Times New Roman", serif; color:var(--ink); background:#fcf0c8; border:1px solid #c9a24a; border-radius:10px; padding:8px 12px 10px; margin-top:12px; white-space:pre-line; }
+  .rv-vnote b { color:#7a5a12; }
+</style>
+<script>if (/[?&]view=sample(&|$)/.test(location.search)) document.documentElement.classList.add('rv-view');</script>
 <link rel="stylesheet" href="review.css?v=key1">
 <script src="../config.js"></script>
-<script src="review.js?v=open1"></script>
+<script src="review.js?v=open2"></script>
 </head>
 <body>
 <header>
@@ -573,6 +586,8 @@ committee@lewisfamilyroots.com</p>
   }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
+  if (document.documentElement.classList.contains('rv-view')) { view(); return; }
+
   var EDS = $$('.site [data-k], .mail [data-k]'), BY = {}, TODAY = {}, LABEL = {}, SEC = {};
   /* The words being typed in: a data-k element inside a drawing of a page or of an email. */
   function edOf(t) { var el = t && t.closest && t.closest('[data-k]'); return el && el.closest('.site, .mail') ? el : null; }
@@ -769,6 +784,50 @@ committee@lewisfamilyroots.com</p>
     moveOld(partOf(data, 'wording'));
   });
   window.addEventListener('load', function () { $$('.nb textarea, textarea[data-g]').forEach(grow); });
+
+  /* View mode, inside 1. Sample: the parent page sends what the review holds (the same lr-review-data detail) by
+     postMessage; this draws the reviewer's words in place of today's, leaves out words typed empty, and puts each note
+     under its part. It reads and writes nothing on this device, and tells the parent its height so the frame fits. */
+  function view() {
+    var eds = $$('.site [data-k], .mail [data-k]'), today = {};
+    eds.forEach(function (el) { today[el.getAttribute('data-k')] = el.textContent; });
+    function note(after, label, text) {
+      var box = document.createElement('div'), b = document.createElement('b');
+      box.className = 'rv-vnote'; b.textContent = label + ':';
+      box.appendChild(b); box.appendChild(document.createTextNode(' ' + text));
+      after.parentNode.insertBefore(box, after.nextSibling);
+    }
+    function draw(detail) {
+      var data = (detail && detail.data) || {}, st = partOf(data, 'register'), who = detail && detail.name ? detail.name + '\u2019s' : 'Reviewer\u2019s';
+      eds.forEach(function (el) {
+        var k = el.getAttribute('data-k'), v = st['w:' + k], t = typeof v === 'string' ? norm(v) : null;
+        el.textContent = t != null ? t : today[k];
+        el.style.display = t === '' ? 'none' : '';
+        $$('[data-mirror="' + k + '"]').forEach(function (m) { m.textContent = t != null ? t : norm(today[k]); });
+      });
+      showFrom(data);
+      $$('.rv-vnote').forEach(function (n) { n.remove(); });
+      $$('[data-sec]').forEach(function (sec) {
+        var t = norm(st['n:' + sec.getAttribute('data-sec')]);
+        if (t) note(sec, who + ' note', t);
+      });
+      var end = document.querySelector('.general');
+      [['g:other', 'anything else'], ['g:all', 'the registration pages as a whole']].forEach(function (g) {
+        var t = norm(st[g[0]]); if (t && end) note(end, who + ' note on ' + g[1], t);
+      });
+      tell();
+    }
+    function tell() {
+      try { parent.postMessage({ lrFrameHeight: document.documentElement.scrollHeight }, location.origin); } catch (e) {}
+    }
+    window.addEventListener('message', function (e) {
+      if (e.origin === location.origin && e.data && e.data.lrReview) draw(e.data.lrReview);
+    });
+    if (window.ResizeObserver) new ResizeObserver(tell).observe(document.body);
+    window.addEventListener('load', tell);
+    try { parent.postMessage({ lrFrameReady: 1 }, location.origin); } catch (e) {}
+    tell();
+  }
 
   /* The readable copy for the Sheet (review.js puts the reviewer's name on the first line). */
   function lines(s, pad) { return norm(s).replace(/\n+/g, '\n' + pad); }

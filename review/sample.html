@@ -474,6 +474,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .sample-fee{font:600 2rem/1.1 var(--display);color:var(--text)}
 .sample-faq div{padding:14px 0;border-bottom:1px solid var(--line)}
 .sample-empty{color:var(--muted)}
+/* The registration pages, below the homepage: 4. Registration's drawing in view mode, in a frame that grows to fit. */
+.regs{border-top:1px solid var(--line);margin-top:40px;scroll-margin-top:60px}
+.regs .section-head p a{color:var(--accent-text)}
+.reg-frame{display:block;width:100%;height:900px;border:0;border-radius:var(--r);background:#f7f2e7}
 /* Callout boxes: a line lifted from the paragraph above, set large, so the long read has places to rest. */
 .callout{position:relative;margin:26px 0;padding:20px 22px 21px 26px;border:1px solid color-mix(in oklab,var(--accent-text) 34%,transparent);border-radius:4px 14px 14px 4px;background:color-mix(in oklab,var(--accent-text) 9%,transparent);font:italic 600 clamp(1.32rem,2.7vw,1.62rem)/1.34 var(--display);color:var(--text);text-wrap:pretty;overflow:hidden}
 /* The bar down the left edge, drawn as its own layer so it can grow top to bottom. */
@@ -548,7 +552,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="review.css?v=key1">
 <script src="../config.js"></script>
-<script src="review.js?v=open1"></script>
+<script src="review.js?v=open2"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.3" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
@@ -558,8 +562,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <nav class="nav" aria-label="Sections">
       <a href="https://lewisfamilyroots.com/#home" target="_blank" rel="noopener">Home</a>
       <a href="https://lewisfamilyroots.com/#reunion" target="_blank" rel="noopener">The Reunion</a>
-      <a href="https://lewisfamilyroots.com/#register" target="_blank" rel="noopener">Register</a>
-      <a href="https://lewisfamilyroots.com/#me" target="_blank" rel="noopener">My Registration</a>
+      <a href="#regSample">Register</a>
+      <a href="#regSample">My Registration</a>
     </nav>
     <div class="prefs">
       <div class="looks" role="group" aria-label="Look">
@@ -571,7 +575,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     </div>
   </div>
 </header>
-<div class="sample-note"><div class="wrap" id="sampleNote"><b>Sample only.</b> This is the homepage in the order you saved on the review page, with the Lewis crest centered above the Welcome section and the new reunion logo in place of the water tower drawing. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. Nothing on the live website has changed. The buttons open the live site. To change anything, go to <b>2. Homepage order</b>.</div></div>
+<div class="sample-note"><div class="wrap" id="sampleNote"><b>Sample only.</b> This is the homepage in the order you saved on the review page, with the Lewis crest centered above the Welcome section and the new reunion logo in place of the water tower drawing. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. Nothing on the live website has changed. The buttons open the live site. To change anything, go to <b>2. Homepage order</b>. <b>Below the homepage:</b> <a href="#regSample">the registration pages and their emails</a>, as 4. Registration has them.</div></div>
 <main>
 <section data-view="home" class="on">
   <div class="wrap" data-sec="welcome">
@@ -776,6 +780,15 @@ Please return to this website; as we get closer to the date, we will update it w
   </div>
   <div class="wrap" data-sec="empty" hidden><div class="section"><p class="sample-empty">Nothing is on the homepage in this order yet.</p></div></div>
 </section>
+<section class="regs" id="regSample" aria-labelledby="regSampleH">
+  <div class="wrap">
+    <div class="section">
+      <div class="section-head"><div><div class="kicker">The registration pages</div><h2 id="regSampleH">Register, My Registration and their emails</h2>
+        <p id="regSampleText">The pages a relative sees after tapping Register, and the emails they get, with <span id="regWho">the</span> words and notes from 4. Registration. To change them, go to <a href="register.html">4. Registration</a>.</p></div></div>
+      <iframe class="reg-frame" id="regFrame" title="The registration pages, as the review has them" loading="lazy"></iframe>
+    </div>
+  </div>
+</section>
 </main>
 <footer>
   <div class="wrap">
@@ -904,7 +917,7 @@ Please return to this website; as we get closer to the date, we will update it w
     var when = '';
     if (saved) { var d = new Date(saved); if (!isNaN(d)) when = ', last saved ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
     var h = '<b>Sample only.</b> This is the homepage as ' + (name ? esc(name) + '’s review' : 'the review') + ' has it on <b>2. Homepage order</b>' + esc(when) +
-      '. It updates by itself within about 20 seconds of each change. The Lewis crest is centered above the Welcome section. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. To change their words, or empty a callout box to leave it out, use <b>Edit words</b> on 2. Homepage order. Nothing on the live website has changed, and the buttons open the live site.';
+      '. It updates by itself within about 20 seconds of each change. The Lewis crest is centered above the Welcome section. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. To change their words, or empty a callout box to leave it out, use <b>Edit words</b> on 2. Homepage order. Nothing on the live website has changed, and the buttons open the live site. <b>Below the homepage:</b> <a href="#regSample">the registration pages and their emails</a>, as 4. Registration has them.';
     off.forEach(function(t){ h += '<span class="rv-off"><b>Note on a section that is off the homepage:</b> ' + esc(t) + '</span>'; });
     if (st.other && String(st.other).trim()) h += '<span class="rv-off"><b>Anything else:</b> ' + esc(String(st.other).trim()) + '</span>';
     bar.innerHTML = h;
@@ -924,6 +937,28 @@ Please return to this website; as we get closer to the date, we will update it w
     var d = (e && e.detail) || {};
     draw(d.data && d.data.order, d.name || '', d.saved);
   });
+})();
+</script>
+<script>
+/* The registration pages below the homepage: 4. Registration's drawing (register.html?view=sample), read-only. This page
+   already loads the review (review.js, lr-review-data, every 20 seconds); it sends the same detail into the frame, so the
+   frame never fetches or saves anything itself, and the frame sends back its height. */
+(function(){
+  var frame = document.getElementById('regFrame'); if (!frame) return;
+  var last = null, who = document.getElementById('regWho');
+  function send(){ try { if (last && frame.contentWindow) frame.contentWindow.postMessage({ lrReview: last }, location.origin); } catch (e) {} }
+  document.addEventListener('lr-review-data', function(e){
+    last = (e && e.detail) || null; send();
+    if (who) who.textContent = last && last.name ? last.name + '\u2019s' : 'the';
+  });
+  window.addEventListener('message', function(e){
+    if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.lrFrameReady) send();
+    if (e.data.lrFrameHeight > 0) frame.style.height = Math.ceil(e.data.lrFrameHeight) + 'px';
+  });
+  // After review.js has put the key in the address bar (its own DOMContentLoaded runs first).
+  function start(){ frame.src = 'register.html?view=sample' + (location.hash || ''); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
 <script>
