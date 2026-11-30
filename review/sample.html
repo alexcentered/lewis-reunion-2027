@@ -474,6 +474,31 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .sample-fee{font:600 2rem/1.1 var(--display);color:var(--text)}
 .sample-faq div{padding:14px 0;border-bottom:1px solid var(--line)}
 .sample-empty{color:var(--muted)}
+/* The ticker at the top of the homepage: the theme, what is coming up (dates still ahead, soonest first), and a button to
+   the reunion details. The words run right to left, like a news ticker; a device set to reduce motion gets them standing
+   still, to scroll by hand. Pause stops them, and so does a mouse or a keyboard resting on them. */
+.ticker{background:var(--accent);color:var(--on-accent);border-bottom:1px solid color-mix(in oklab,var(--on-accent) 18%,transparent)}
+.tk-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"tag film pause cta";align-items:center;gap:10px 16px;min-height:58px;padding-top:8px;padding-bottom:8px}
+.tk-tag{grid-area:tag;font:600 1.02rem/1.15 var(--display);white-space:nowrap;letter-spacing:.01em}
+.tk-tag b{font-style:italic;font-weight:600;display:inline-block;transform-origin:50% 100%}
+.fx .tk-tag b{animation:tk-rise 3.6s cubic-bezier(.2,.7,.2,1) infinite}
+@keyframes tk-rise{0%,62%,100%{transform:none}74%{transform:translateY(-4px)}86%{transform:translateY(0)}}
+.tk-film{grid-area:film;position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
+.tk-track{display:flex;width:max-content;margin:0;padding:0;list-style:none}
+.tk-track li{flex:none;display:flex;align-items:baseline;gap:8px;padding:0 22px 0 0;font-size:.92rem;white-space:nowrap}
+.tk-track li::after{content:"\25C6";margin-left:14px;font-size:.6rem;opacity:.55}
+.tk-when{font:500 .74rem var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.tk-now .tk-when{opacity:1;font-weight:600}
+.ticker.run .tk-track{animation:reel-roll 60s linear infinite;will-change:transform}
+.ticker.run .tk-film:hover .tk-track,.ticker.run .tk-film:focus-within .tk-track,.ticker.paused .tk-track{animation-play-state:paused}
+.ticker:not(.run) .tk-film{overflow-x:auto;scrollbar-width:none}
+.ticker:not(.run) .tk-pause{display:none}
+.tk-pause{grid-area:pause;justify-self:end;font:500 .74rem var(--mono);letter-spacing:.08em;text-transform:uppercase;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid color-mix(in oklab,var(--on-accent) 40%,transparent);background:transparent;color:inherit;cursor:pointer}
+.tk-cta{grid-area:cta;background:var(--on-accent);color:var(--accent);border-color:var(--on-accent);min-height:40px;white-space:nowrap}
+.tk-cta:hover{filter:brightness(.96)}
+@media(max-width:760px){.tk-in{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tag cta" "film pause"}.tk-tag{white-space:normal;font-size:.98rem}.tk-cta{min-height:38px;padding:0 14px;font-size:.88rem}}
+@media(prefers-reduced-motion:reduce){.ticker.run .tk-track,.fx .tk-tag b{animation:none}}
+
 /* The registration pages, below the homepage: 4. Registration's drawing in view mode, in a frame that grows to fit. */
 .regs{border-top:1px solid var(--line);margin-top:40px;scroll-margin-top:60px}
 .regs .section-head p a{color:var(--accent-text)}
@@ -575,7 +600,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     </div>
   </div>
 </header>
-<div class="sample-note"><div class="wrap" id="sampleNote"><b>Sample only.</b> This is the homepage in the order you saved on the review page, with the Lewis crest centered above the Welcome section and the new reunion logo in place of the water tower drawing. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. Nothing on the live website has changed. The buttons open the live site. To change anything, go to <b>2. Homepage order</b>. <b>Below the homepage:</b> <a href="#regSample">the registration pages and their emails</a>, as 4. Registration has them.</div></div>
+<div class="ticker" id="ticker" role="region" aria-label="Coming up">
+  <div class="wrap tk-in">
+    <span class="tk-tag">From Their Roots, <b>We Rise</b></span>
+    <div class="tk-film"><ul class="tk-track" id="tkTrack" aria-label="Upcoming dates"></ul></div>
+    <button type="button" class="tk-pause" aria-pressed="false">Pause</button>
+    <a class="btn tk-cta" href="https://lewisfamilyroots.com/#reunion" target="_blank" rel="noopener">Reunion details <span aria-hidden="true">&rarr;</span></a>
+  </div>
+</div>
+<div class="sample-note"><div class="wrap" id="sampleNote"><b>Sample only.</b> This is the homepage in the order you saved on the review page, with the Lewis crest centered above the Welcome section and the new reunion logo in place of the water tower drawing. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. Nothing on the live website has changed. The buttons open the live site. To change anything, go to <b>2. Homepage order</b>. <b>Below the homepage:</b> <a href="#regSample">the registration pages and their emails</a>, as 4. Registration has them. <b>New:</b> the ticker at the top, with the dates coming up and a Reunion details button.</div></div>
 <main>
 <section data-view="home" class="on">
   <div class="wrap" data-sec="welcome">
@@ -917,7 +950,7 @@ Please return to this website; as we get closer to the date, we will update it w
     var when = '';
     if (saved) { var d = new Date(saved); if (!isNaN(d)) when = ', last saved ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
     var h = '<b>Sample only.</b> This is the homepage as ' + (name ? esc(name) + '’s review' : 'the review') + ' has it on <b>2. Homepage order</b>' + esc(when) +
-      '. It updates by itself within about 20 seconds of each change. The Lewis crest is centered above the Welcome section. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. To change their words, or empty a callout box to leave it out, use <b>Edit words</b> on 2. Homepage order. Nothing on the live website has changed, and the buttons open the live site. <b>Below the homepage:</b> <a href="#regSample">the registration pages and their emails</a>, as 4. Registration has them.';
+      '. It updates by itself within about 20 seconds of each change. The Lewis crest is centered above the Welcome section. <b>New from Vincent’s email of Nov 29:</b> the two headings he set in bold and every callout box now sweep in as they reach the screen, a callout in Why we’re doing this (The power of family.), his answers under each question (tap a question to open it), a booking button on the hotel, and one text size for everything but the headings. To change their words, or empty a callout box to leave it out, use <b>Edit words</b> on 2. Homepage order. Nothing on the live website has changed, and the buttons open the live site. <b>Below the homepage:</b> <a href="#regSample">the registration pages and their emails</a>, as 4. Registration has them. <b>New:</b> the ticker at the top, with the dates coming up and a Reunion details button.';
     off.forEach(function(t){ h += '<span class="rv-off"><b>Note on a section that is off the homepage:</b> ' + esc(t) + '</span>'; });
     if (st.other && String(st.other).trim()) h += '<span class="rv-off"><b>Anything else:</b> ' + esc(String(st.other).trim()) + '</span>';
     bar.innerHTML = h;
@@ -959,6 +992,67 @@ Please return to this website; as we get closer to the date, we will update it w
   // After review.js has put the key in the address bar (its own DOMContentLoaded runs first).
   function start(){ frame.src = 'register.html?view=sample' + (location.hash || ''); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<script>
+/* The ticker. Dates from Vincent's decisions (3. Email wording, Nov 29, 2026: the payment plan, the last day to register,
+   the hotel's family rate) and the four days in Fresno. A date drops off the day after it passes; the countdown leads. The
+   page holds each line once (for screen readers); copies are added until one run is wider than the strip, then doubled,
+   and the strip slides left by exactly one run, so it never shows a gap or a jump. */
+(function(){
+  var box = document.getElementById('ticker'), track = document.getElementById('tkTrack'); if (!box || !track) return;
+  var film = box.querySelector('.tk-film'), btn = box.querySelector('.tk-pause');
+  var DATES = [
+    ['2026-12-15', 'First payment due: it helps secure the venues'],
+    ['2027-03-01', 'Second payment due'],
+    ['2027-04-30', 'Final payment due'],
+    ['2027-06-01', 'Last day to register'],
+    ['2027-06-30', 'Last day for the hotel family rate: group code 501'],
+    ['2027-07-02', 'Hotel check-in, then the meet-and-greet and swag bag pickup at Clovice and Aunt Dot\u2019s Place'],
+    ['2027-07-03', 'Reunion activities, the family photo with every branch, and the semi-formal banquet at the Dante Club'],
+    ['2027-07-04', 'Family day and picnic at Frasier Gardens, with Fourth of July fireworks'],
+    ['2027-07-05', 'Farewell breakfast at Tessy\u2019s house, then safe travels home']
+  ];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function at(iso){ var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function li(when, what, now){
+    var el = document.createElement('li'), w = document.createElement('span'), t = document.createElement('span');
+    if (now) el.className = 'tk-now';
+    w.className = 'tk-when'; w.textContent = when; t.textContent = what;
+    el.appendChild(w); el.appendChild(t); return el;
+  }
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var days = Math.ceil((at('2027-07-02') - today) / 864e5);
+  if (days > 0) track.appendChild(li(days + (days === 1 ? ' day' : ' days'), 'until we gather in Fresno, July 2\u20135, 2027', true));
+  else if (days > -4) track.appendChild(li('Now', 'The reunion is on in Fresno', true));
+  track.appendChild(li('Open', 'Registration is open: one form for your whole household', false));
+  DATES.forEach(function(d){
+    var day = at(d[0]); if (day < today) return;
+    track.appendChild(li(MONTHS[day.getMonth()] + ' ' + day.getDate() + (day.getFullYear() !== today.getFullYear() ? ', ' + day.getFullYear() : ''), d[1], false));
+  });
+  var lines = [].slice.call(track.children), runs = -1, PX_PER_SECOND = 45;
+  var calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function copy(el){ var c = el.cloneNode(true); c.setAttribute('aria-hidden', 'true'); return c; }
+  function build(){
+    var run = lines.reduce(function(sum, el){ return sum + el.offsetWidth; }, 0);
+    var need = calm && calm.matches ? 0 : (run ? Math.ceil(film.clientWidth / run) : 0);
+    if (need === runs) return;
+    runs = need;
+    while (track.children.length > lines.length) track.removeChild(track.lastChild);
+    for (var n = 1; n < need * 2; n++) lines.forEach(function(el){ track.appendChild(copy(el)); });
+    track.style.animationDuration = need ? (need * run / PX_PER_SECOND) + 's' : '';
+    box.classList.toggle('run', need > 0);
+  }
+  btn.addEventListener('click', function(){
+    var stop = !box.classList.contains('paused');
+    box.classList.toggle('paused', stop);
+    btn.textContent = stop ? 'Play' : 'Pause';
+    btn.setAttribute('aria-pressed', String(stop));
+  });
+  if (calm) { if (calm.addEventListener) calm.addEventListener('change', build); else if (calm.addListener) calm.addListener(build); }
+  if (window.ResizeObserver) new ResizeObserver(build).observe(film); else window.addEventListener('resize', build);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ runs = -1; build(); });
+  build();
 })();
 </script>
 <script>
