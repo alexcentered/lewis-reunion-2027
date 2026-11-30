@@ -25,6 +25,10 @@
      working. A tap on a link to a place scrolls there without changing the address; a link to a place on another review
      page says it with ?at=<place>. Read when the page is built (findKey), once the places on it exist. */
   var KEY_RE = /^#(?:k=)?([a-zA-Z0-9][a-zA-Z0-9-]{1,63})$/;
+  /* The review a plain link opens (lewisfamilyroots.com/review/, any page, no #name): Vincent's, so anyone who taps it sees
+     his review without typing anything (Alex, Nov 29, 2026). A link with its own #name still opens that review. Set this
+     to '' to make every visitor bring their own link again. */
+  var DEFAULT_KEY = 'vincent';
   var key = null, landing = null;
   function placeOf(h) {
     var id = String(h || '').replace(/^#/, '');
@@ -33,22 +37,24 @@
   }
   function findKey() {
     var m = KEY_RE.exec(location.hash), spot = location.hash.length > 1 ? placeOf(location.hash) : null;
-    if (m && !spot) set(KEY_STORE, m[1].toLowerCase());
-    key = get(KEY_STORE);
+    // The link's own key wins; a plain link opens the default review, whatever an earlier visit left on this device.
+    key = m && !spot ? m[1].toLowerCase() : DEFAULT_KEY || get(KEY_STORE);
+    set(KEY_STORE, key);
     var at = null, search = location.search;
     try { var q = new URLSearchParams(search); at = q.get('at'); q.delete('at'); search = q.toString() ? '?' + q.toString() : ''; } catch (e) {}
     landing = spot || (at ? placeOf(at) : null);
     try { history.replaceState(history.state, '', location.pathname + search + (key ? '#' + key : '')); } catch (e) {}
   }
-  /* Links to the other review pages carry the key; a place named after # in such a link moves to ?at=. */
-  function keyLinks() {
+  /* Links to the other review pages carry the key; a place named after # in such a link moves to ?at=. `prev`: the key these
+     links were given before (a key the Sheet did not know), replaced rather than taken for a place. */
+  function keyLinks(prev) {
     if (!key) return;
     Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (a) {
       var href = a.getAttribute('href') || '', u;
       if (href.charAt(0) === '#' || /^[a-z]+:/i.test(href) && !/^https?:/i.test(href)) return;
       try { u = new URL(href, location.href); } catch (e) { return; }
       if (u.origin !== location.origin || !/\/review\/(?:[\w-]+\.html)?$/.test(u.pathname)) return;
-      if (u.hash.length > 1) u.searchParams.set('at', u.hash.slice(1));
+      if (u.hash.length > 1 && u.hash.slice(1) !== prev) u.searchParams.set('at', u.hash.slice(1));
       u.hash = key;
       a.setAttribute('href', u.href);
     });
@@ -242,6 +248,13 @@
     post({ action: 'review', key: key }).then(function (r) {
       if (!r || !r.ok) {
         if (r && r.error === 'review') {
+          // A key the Sheet does not know falls back to the default review; only when that fails too is the reader asked.
+          if (DEFAULT_KEY && key !== DEFAULT_KEY) {
+            var was = key;
+            key = DEFAULT_KEY; set(KEY_STORE, key);
+            try { history.replaceState(history.state, '', location.pathname + location.search + '#' + key); } catch (x) {}
+            keyLinks(was); load(); return;
+          }
           // Forget the key the Sheet does not know, so the next visit is not stuck on it.
           set(KEY_STORE, null);
           askKey('<b>This review link is not working' + (/^[a-z0-9-]{2,24}$/.test(key) ? ' (“' + key + '”)' : '') + '.</b><br>Type your review name below, ask Alex for a new link, or ' + BACKUP_LINK + ' for now.');
