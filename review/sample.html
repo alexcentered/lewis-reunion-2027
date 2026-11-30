@@ -576,6 +576,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .era-ahead{border-top-color:var(--accent-text)}
 .era .kicker{margin-bottom:10px}
 .era h3{font:600 clamp(1.5rem,2.8vw,1.95rem)/1.12 var(--display);letter-spacing:-.01em;margin:0 0 12px}
+/* The 2027 Family Reunion and Why we're doing this (Alex, Nov 30): the words run on under the heading and carry on at the
+   top of the right-hand column, like a newspaper, so there is no empty space under the heading. One column on a phone. */
+.split.flow{display:block;columns:2;column-gap:28px}
+.split.flow>div{display:contents}
+.split.flow h2{break-after:avoid;margin-bottom:20px}
+.split.flow .callout{break-inside:avoid}
+@media(max-width:860px){.split.flow{columns:1}}
 </style>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="review.css?v=key1">
@@ -640,7 +647,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   </div>
   <div class="wrap" data-sec="reunion">
     <div class="section">
-      <div class="split">
+      <div class="split flow">
         <div>
           <div class="kicker" data-w="reunion.kicker">The 2027 Family Reunion</div>
           <h2 class="strong-head" data-w="reunion.heading">Our first order of business.</h2>
@@ -687,7 +694,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   </div>
   <div class="wrap" data-sec="why">
     <div class="section">
-      <div class="split">
+      <div class="split flow">
         <div>
           <div class="kicker" data-w="why.kicker">Why we're doing this</div>
           <h2 class="strong-head" data-w="why.heading">Family can be ten buildings away.</h2>
