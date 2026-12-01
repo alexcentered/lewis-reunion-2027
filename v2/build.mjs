@@ -1,38 +1,54 @@
 #!/usr/bin/env node
-/* Builds v2/index.html: the live site (index.html) with Vincent's homepage (v2/home.html) in place of its Home section,
-   his wording on the Register and My Registration pages, and the v2 styles and scripts. Everything else (The Reunion,
-   Register, My Registration, the family code, the backend) is the live site's own, so v2 works as a whole website.
+/* Builds the main page, index.html at the site root (lewisfamilyroots.com): the original site (og/index.html, kept online
+   at /og/) with Vincent's homepage (v2/home.html) in place of its Home section, his wording on the Register and My
+   Registration pages, and the v2 styles and scripts. Everything else (The Reunion, Register, My Registration, the family
+   code, the backend) is the original site's own, so both work as whole websites.
 
-   Run it from the repo root after any change to index.html or v2/home.html, and commit v2/index.html with it:
+   og/index.html is the page you edit by hand (its paths start with ../). Run this from the repo root after any change to
+   it or to v2/home.html, and commit index.html with it:
      node v2/build.mjs
-   It stops with an error if a piece of index.html it changes has moved or been reworded; fix the matching line below. */
+   It stops with an error if a piece of og/index.html it changes has moved or been reworded; fix the matching line below. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(here, '..');
-let html = readFileSync(join(rootDir, 'index.html'), 'utf8');
+let html = readFileSync(join(rootDir, 'og', 'index.html'), 'utf8');
 const home = readFileSync(join(here, 'home.html'), 'utf8');
-const V = '20261130e';   // bump with any change to v2.css or v2.js
+const V = '20261130f';   // bump with any change to v2.css or v2.js
 
 function swap(from, to, label){
   const n = html.split(from).length - 1;
-  if (n !== 1) throw new Error(`build: expected "${label}" once in index.html, found ${n}`);
+  if (n !== 1) throw new Error(`build: expected "${label}" once in og/index.html, found ${n}`);
   html = html.replace(from, () => to);
 }
 
-/* 1. The live-switch block stays on the main page only; v2 loads config.js on its own. */
-const sw = html.match(/<!-- live-switch:[\s\S]*?<!-- \/live-switch -->\n/);
-if (!sw) throw new Error('build: live-switch block not found in index.html');
-swap(sw[0], '<script src="config.js?v=' + V + '"></script>\n', 'live-switch block');
+/* 1. Paths: og/ sits one folder down, so its relative src, href and srcset start with ../; the main page is at the root. */
+html = html.replace(/(\s(?:src|href|srcset)=")\.\.\/(?!\.\.\/)/g, '$1');
+if (/(?:src|href|srcset)="\.\.\//.test(html)) throw new Error('build: a path in og/index.html goes up more than one folder');
+if (/url\((?!["']?(?:data:|https?:|#|%23))/.test(html)) throw new Error('build: a relative url() in og/index.html needs fixing for the root');
 
-/* 2. Vincent's homepage in place of the live one (a placeholder until paths are rewritten). */
+/* 2. The live switch, on the main page only. config.js says which version the main address shows: 'v2' (this page) or
+   'v1' (the original site, og/). With 'v1', or ?v1 in the address (links from before Dec 2026), it sends visitors on to
+   og/, keeping ?c= (the family code), ?t= (a private link) and the #place. */
+const cfg = html.match(/<!-- The original site[^\n]*-->\n(<script src="config\.js\?v=[^"]*"><\/script>\n)/);
+if (!cfg) throw new Error('build: the config.js line at the top of og/index.html not found');
+swap(cfg[0], '<!-- live-switch: config.js says which version lewisfamilyroots.com shows (live: \'v2\' or \'v1\'). With \'v1\', or ?v1 in\n' +
+  '     the address, this page sends visitors on to og/ (the original site), keeping ?c=, ?t= and the #place. -->\n' + cfg[1] +
+  '<script>\n(function(){\n' +
+  '  var q = location.search;\n' +
+  '  /* ?v2 comes from the old /v2/ address (v2/index.html); take it out again. */\n' +
+  '  if (/[?&]v2(=|&|$)/.test(q)) { q = q.replace(/[?&]v2(=[^&]*)?(?=&|$)/g, \'\').replace(/^&/, \'?\'); try { history.replaceState(null, \'\', location.pathname + q + location.hash); } catch (e) {} }\n' +
+  '  if ((window.LR || {}).live === \'v1\' || /[?&]v1(=|&|$)/.test(q)) location.replace(\'og/\' + q + location.hash);\n' +
+  '})();\n</script>\n<!-- /live-switch -->\n', 'config.js line');
+
+/* 3. Vincent's homepage in place of the original one (a placeholder, filled in last). */
 const homeSec = html.match(/<section data-view="home">[\s\S]*?<\/section>/);
-if (!homeSec) throw new Error('build: Home section not found in index.html');
+if (!homeSec) throw new Error('build: Home section not found in og/index.html');
 swap(homeSec[0], '@@V2_HOME@@', 'Home section');
 
-/* 3. Vincent's words on the Register and My Registration pages (4. Registration on his review). */
+/* 4. Vincent's words on the Register and My Registration pages (4. Registration on his review). */
 const REG = [
   ['<p>One person fills this in for everyone traveling together. You can come back and change it any time before the reunion.</p>',
    '<p>One person fills this in for everyone traveling together. You can come back and update it at any time before the registration closes. This information will aid in building the family tree page to be released on this website at another date, TBD</p>', 'Register: the top'],
@@ -55,18 +71,13 @@ const WORDS = {
   payHowMore: 'This section is to let the committee know you have made a payment and by which method. Please ensure your full name is on the payment option you choose or in the note section if you are sponsoring another family member in your or another family member\'s household branch.',
 };
 
-/* 4. Paths: v2/ sits one folder down, so every relative src, href and srcset gains ../ (not links to a #place, a full
-   address, mailto: or tel:). home.html already has its own. */
-html = html.replace(/(\s(?:src|href|srcset)=")(?!https?:|#|\/|mailto:|tel:|data:|\.\.\/)([^"]+)"/g, (m, a, p) => a + '../' + p + '"');
-if (/url\((?!["']?(?:data:|https?:|#|%23))/.test(html)) throw new Error('build: a relative url() in the styles needs ../');
-
 /* 5. v2's own styles, scripts and words. */
-swap('</head>', '<link rel="stylesheet" href="v2.css?v=' + V + '">\n</head>', '</head>');
-const app = html.match(/<script src="\.\.\/app\.js[^"]*"><\/script>\n/);
+swap('</head>', '<link rel="stylesheet" href="v2/v2.css?v=' + V + '">\n</head>', '</head>');
+const app = html.match(/<script src="app\.js[^"]*"><\/script>\n/);
 if (!app) throw new Error('build: app.js script tag not found');
-swap(app[0], '<script>window.LR_WORDS = ' + JSON.stringify(WORDS) + ';</script>\n' + app[0] + '<script src="v2.js?v=' + V + '"></script>\n', 'app.js tag');
+swap(app[0], '<script>window.LR_WORDS = ' + JSON.stringify(WORDS) + ';</script>\n' + app[0] + '<script src="v2/v2.js?v=' + V + '"></script>\n', 'app.js tag');
 swap('@@V2_HOME@@', home.trim(), 'home placeholder');
-swap('<!DOCTYPE html>\n', '<!DOCTYPE html>\n<!-- Made by v2/build.mjs from index.html and v2/home.html. Do not edit by hand: change those and run node v2/build.mjs. -->\n', 'doctype');
+swap('<!DOCTYPE html>\n', '<!DOCTYPE html>\n<!-- Made by v2/build.mjs from og/index.html and v2/home.html. Do not edit by hand: change those and run node v2/build.mjs. -->\n', 'doctype');
 
-writeFileSync(join(here, 'index.html'), html);
-console.log('v2/index.html written (' + html.length + ' bytes)');
+writeFileSync(join(rootDir, 'index.html'), html);
+console.log('index.html written (' + html.length + ' bytes)');

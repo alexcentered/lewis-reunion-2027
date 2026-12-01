@@ -8,7 +8,7 @@ Family members register, report payments, and share stories, tributes, veterans,
 
 | Piece | Where it lives |
 |---|---|
-| Website (`index.html`, `app.js`) | This repo, served by GitHub Pages |
+| Website (`index.html`, `og/index.html`, `app.js`) | This repo, served by GitHub Pages |
 | Data (registrations, payments, stories, schedule, settings) | A private Google Sheet owned by the committee |
 | Photos | A private Drive folder next to the Sheet. The folder can't be listed. Each visible photo opens only by its exact link, and those links go only to people with the family code |
 | Backend (`apps-script/Code.gs`) | Google Apps Script bound to the Sheet |
@@ -48,7 +48,7 @@ When you change `Code.gs` later:
 
 This keeps the same `/exec` URL while deploying the updated code.
 
-**Two homepages: v1 and v2.** `lewisfamilyroots.com/v2/` is Vincent's version of the website (his homepage and his wording on the Register and My Registration pages, without the review notes); it works fully, registration included. Which one opens at `lewisfamilyroots.com` is the `live` line in `config.js`: `'v1'` (the current site) or `'v2'`. Change the word, commit, and within about ten minutes the main address opens the other one, keeping family links and private links working. Both stay online: `/v2/` always shows v2 and `/?v1` always shows v1. Vincent's review pages (`/review/`) are not affected.
+**Two versions: v2 and the original.** `lewisfamilyroots.com` is Vincent's version of the website (his homepage and his wording on the Register and My Registration pages, without the review notes). The original site is at `lewisfamilyroots.com/og/`; both work fully, registration included. Old `/v2/` and `/?v1` links still land in the right place. To put the original back at the main address, set the `live` line in `config.js` to `'v1'` and commit: within about ten minutes the main address sends visitors to `/og/`, keeping family links and private links working. Vincent's review pages (`/review/`) are not affected.
 
 **Turning tabs on.** The site opens with only Home, The Reunion, Register and My Registration. To turn on Our Family, Photos or Marketplace, add `'family'`, `'photos'` or `'market'` to the `sections` line in `config.js` and commit; remove the word to hide the tab again.
 
