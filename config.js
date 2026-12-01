@@ -3,7 +3,7 @@ window.LR = {
   /* Which homepage is live at lewisfamilyroots.com: 'v1' (the current site) or 'v2' (Vincent's homepage, v2/).
      With 'v2', the main address sends visitors to v2/, keeping their family code, private link and #place. Both stay
      online either way: lewisfamilyroots.com/v2/ always shows v2, and lewisfamilyroots.com/?v1 always shows v1. */
-  live: 'v1',
+  live: 'v2',
   apiUrl: "https://script.google.com/macros/s/AKfycbxWbuV2mx6wxx8uVqMmty6O1FfD86oX_Qe5o99j3ZjN97NHSLrTrm6HVSdnAdXIaYWOQQ/exec",
   photosEnabled: false,  // Set to true when ready to enable photo uploads
   /* Which tabs are live. Home is always on. Add 'family', 'photos' or 'market' here to turn that tab on;

@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(here, '..');
 let html = readFileSync(join(rootDir, 'index.html'), 'utf8');
 const home = readFileSync(join(here, 'home.html'), 'utf8');
-const V = '20261130d';   // bump with any change to v2.css or v2.js
+const V = '20261130e';   // bump with any change to v2.css or v2.js
 
 function swap(from, to, label){
   const n = html.split(from).length - 1;
