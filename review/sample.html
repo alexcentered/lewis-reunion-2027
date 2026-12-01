@@ -481,7 +481,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
    the reunion details. The words run right to left, like a news ticker; a device set to reduce motion gets them standing
    still, to scroll by hand. Pause stops them, and so does a mouse or a keyboard resting on them. */
 .ticker{background:var(--accent);color:var(--on-accent);border-bottom:1px solid color-mix(in oklab,var(--on-accent) 18%,transparent)}
-.tk-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"tag film pause cta";align-items:center;gap:10px 16px;min-height:58px;padding-top:8px;padding-bottom:8px}
+/* The ticker runs the full width of the screen, not just the width of the text (Alex, Nov 30). */
+.tk-in{max-width:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"tag film pause cta";align-items:center;gap:10px 16px;min-height:58px;padding-top:8px;padding-bottom:8px}
 .tk-tag{grid-area:tag;font:600 1.02rem/1.15 var(--display);white-space:nowrap;letter-spacing:.01em}
 .tk-tag b{font-style:italic;font-weight:600;display:inline-block;transform-origin:50% 100%}
 .fx .tk-tag b{animation:tk-rise 3.6s cubic-bezier(.2,.7,.2,1) infinite}
