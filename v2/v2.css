@@ -93,7 +93,7 @@
 .era .kicker{margin-bottom:10px}
 .era h3{font:600 clamp(1.5rem,2.8vw,1.95rem)/1.12 var(--display);letter-spacing:-.01em;margin:0 0 12px}
 
-/* The 2027 Family Reunion and Why we're doing this (Alex, Nov 30): the words run on under the heading and carry on at the
+/* Welcome, The 2027 Family Reunion and Why we're doing this (Alex, Nov 30): the words run on under the heading and carry on at the
    top of the right-hand column, like a newspaper, so there is no empty space under the heading. One column on a phone. */
 .split.flow{display:block;columns:2;column-gap:28px}
 .split.flow>div{display:contents}
