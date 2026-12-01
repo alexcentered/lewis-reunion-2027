@@ -59,14 +59,18 @@ const CONFIG_DEFAULTS = {
   notifyCommittee: 'No',                        // Yes = email the committee (Config "email") on each new registration
   treasurerEmail: '',                           // gets the weekly money report (moneyReport); blank = no report
   feeYouth: '',                                 // fee for ages 16 to 22 at the reunion (FEE_BANDS)
-  feeInfant: ''                                 // fee for ages 3 and under; 0 = free
+  feeInfant: '',                                // fee for ages 3 and under; 0 = free
+  firstPayment: '',                             // payment plan: first payment due (yyyy-mm-dd); blank = no plan (planSteps_)
+  secondPayment: ''                             // payment plan: second payment due; the balance is due on deadline
 };
 const CONFIG_NOTES = {
   mailFrom: 'Sender address for emails sent through Brevo', mailFromName: 'Sender name on every email',
   mailReplyTo: 'Reply-to address; blank means the "email" row', notifyCommittee: 'Yes = email the committee about each new registration',
   treasurerEmail: 'Gets the money report every Monday morning; blank = no report',
   feeYouth: 'Fee for ages 16 to 22 at the reunion (feeAdult is 23 and older, feeChild 4 to 15)',
-  feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free'
+  feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free',
+  firstPayment: 'Payment plan: first payment due (helps secure the venues). Blank = no payment plan in the emails',
+  secondPayment: 'Payment plan: second payment due. The balance is due on the deadline row'
 };
 /* Money tracking (section "money"). Payments land in different committee members' own accounts, so every dollar in or
    out names the person holding it: Payments "Received by", Expenses "Paid by", Transfers "From" and "To". Names come
@@ -121,7 +125,7 @@ const MERGE_FIELDS = {
   'total due': r => num_(r.Due) === null ? 'to be announced' : money_(r.Due),
   'paid so far': r => money_(r.Confirmed),
   'balance': r => num_(r.Balance) === null ? 'to be announced' : money_(r.Balance),
-  'deadline': (r, c) => longDate_(c.deadline) || 'to be announced',
+  'deadline': (r, c) => dueWithPlan_(c) || 'to be announced',   // "April 30, 2027 (first payment by ...; second payment by ...)"
   'fees': (r, c) => feesLine_(c),
   'ways to pay': (r, c) => payLine_(c),
   'website': (r, c) => siteBase_(c),
@@ -1860,6 +1864,7 @@ function updateContext_(upd, cfg) {
   const fees = feesOf_(cfg);
   if (fees) facts.push('Fees by age at the reunion: ' + FEE_BANDS.map(b => b.label + ' ' + (fees[b.key] ? money_(fees[b.key]) : 'free')).join(', ') + '.');
   if (cfg.deadline) facts.push('Payment deadline: ' + iso_(cfg.deadline) + '.');
+  if (planSteps_(cfg).length) facts.push(planSentence_(cfg));
   const pay = payLine_(cfg); if (pay) facts.push(pay);
   const site = siteBase_(cfg); if (site) facts.push('Website: ' + site);
   return 'Subject the committee chose (do not repeat it as a heading): ' + (str_(upd.Subject).trim() || '(none yet)') + '\n\n' +
@@ -1932,9 +1937,29 @@ function dueLine_(row, cfg) {
   // A link asked for again months later goes to households that have paid: say what was paid, not only what the total is.
   if (paid > 0) s += ' Paid so far: ' + money_(paid) + '.' + (left > 0 ? ' Balance: ' + money_(left) + '.' : ' Paid in full. Thank you.');
   if (left <= 0) return s + (paid > 0 ? '' : ' There is nothing to pay.');
-  const due = longDate_(cfg.deadline);
-  s += due ? ' Due by ' + due + '.' : ' You can pay any time; the committee will announce the due date.';
+  s += ' ' + (planSentence_(cfg) || 'You can pay any time; the committee will announce the due date.');
   return s;
+}
+
+/* The payment plan (Vincent, Nov 29, 2026): Config firstPayment and secondPayment come before the deadline, when the balance
+   is due. A step whose date has passed, or that is not before the deadline, is left out, so a later email never lists an
+   old date. With no steps left, the emails give the deadline alone, as before. */
+function planSteps_(cfg) {
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Los_Angeles', 'yyyy-MM-dd'), end = iso_(cfg.deadline);
+  return [['first payment', cfg.firstPayment, ', which helps secure the venues'], ['second payment', cfg.secondPayment, '']]
+    .filter(p => /^\d{4}-\d{2}-\d{2}$/.test(iso_(p[1])) && iso_(p[1]) >= today && (!end || iso_(p[1]) < end))
+    .map(p => p[0] + ' by ' + longDate_(p[1]) + p[2]);
+}
+/** "April 30, 2027 (first payment by December 15, 2026, which helps secure the venues; second payment by March 1, 2027)", or the deadline alone, or ''. Follows "Payment due date:" in the templates ({{deadline}}). */
+function dueWithPlan_(cfg) {
+  const due = longDate_(cfg.deadline), steps = planSteps_(cfg);
+  return due && steps.length ? due + ' (' + steps.join('; ') + ')' : due;
+}
+/** "Payment plan: first payment by ..., which helps secure the venues; second payment by ...; and the balance by April 30, 2027." or "Due by April 30, 2027." or ''. */
+function planSentence_(cfg) {
+  const due = longDate_(cfg.deadline), steps = planSteps_(cfg);
+  if (!due) return '';
+  return steps.length ? 'Payment plan: ' + steps.join('; ') + '; and the balance by ' + due + '.' : 'Due by ' + due + '.';
 }
 /** True while the household still owes something: fees are set and its confirmed payments do not cover its total. */
 function owes_(row, cfg) {
@@ -2032,7 +2057,8 @@ function receiptEmail_(row, pay, cfg) {
     '<p>' + (ok ? 'The committee has confirmed your payment. Thank you!'
       : 'The committee has not found the payment you reported yet. Please check the details below and reply to this email so we can sort it out together.') + '</p>' +
     '<p>' + details.join('<br>') + '</p>' +
-    '<p>Confirmed so far: ' + htmlEsc_(money_(row.Confirmed)) + '<br>' + (feesSet ? 'Remaining balance: ' + htmlEsc_(money_(row.Balance)) : 'Fees to be announced') + '</p>' +
+    '<p>Confirmed so far: ' + htmlEsc_(money_(row.Confirmed)) + '<br>' + (feesSet ? 'Remaining balance: ' + htmlEsc_(money_(row.Balance)) : 'Fees to be announced') +
+      (feesSet && num_(row.Balance) > 0 && planSentence_(cfg) ? '<br>' + htmlEsc_(planSentence_(cfg)) : '') + '</p>' +
     linkButton_(link, 'Open the reunion website') +
     codeBox_([
       'Website: <a href="' + htmlEsc_(link) + '" style="word-break:break-all">' + htmlEsc_(link) + '</a>',

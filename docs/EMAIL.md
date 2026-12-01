@@ -188,7 +188,7 @@ A Subject or Body can use these fields. Each household gets its own values:
 | `{{last name}}` | Last name |
 | `{{household id}}` | For example `H-1A2B3C4D` |
 | `{{total due}}`, `{{paid so far}}`, `{{balance}}` | Dollar amounts; "to be announced" until fees are set |
-| `{{deadline}}` | Config `deadline` as "April 30, 2027"; "to be announced" while it is blank |
+| `{{deadline}}` | Config `deadline` as "April 30, 2027", followed by the payment plan steps still ahead from Config `firstPayment` and `secondPayment`: "April 30, 2027 (first payment by December 15, 2026, which helps secure the venues; second payment by March 1, 2027)". A step drops out once its date passes. "to be announced" while `deadline` is blank |
 | `{{fees}}` | "23 and older $245, 16 to 22 $95, 4 to 15 $55, 3 and under free" from the four Config fees; "to be announced" until all four are set. Needs the Code.gs of November 23, 2026 or later. |
 | `{{ways to pay}}` | "Ways to pay: Zelle ..., Cash App ...." from Config |
 | `{{website}}`, `{{my registration}}` | The site, and its My Registration page (no codes) |
