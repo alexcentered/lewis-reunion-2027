@@ -86,7 +86,7 @@ function drawRings(once){
 /* ---------- state ---------- */
 const DEFAULT_AGENDA = { days: [
   { title: 'Friday', date: 'July 2', items: [ {time:'Afternoon', what:'Hotel check-in', where:'Home2 Suites Fresno Northwest\nor the place you selected'}, {time:'Afternoon through Evening', what:'Meet & Greet', where:"Uncle Clo and Aunt Dot's Place"}, {time:'', what:'Pickup Swag Bag - Mingle', where:''} ] },
-  { title: 'Saturday', date: 'July 3', items: [ {time:'Daytime', what:'Reunion activities', where:'Dante Club'}, {time:'Lunch', what:'Family photo, every branch', where:''}, {time:'Evening', what:'Semi-Formal Banquet', where:'Dante Club'} ] },
+  { title: 'Saturday', date: 'July 3', items: [ {time:'Daytime', what:'Reunion activities', where:'Dante Club'}, {time:'Afternoon', what:'Family photo, every branch', where:''}, {time:'Evening', what:'Semi-Formal Banquet', where:'Dante Club'} ] },
   { title: 'Sunday', date: 'July 4', items: [ {time:'Daytime', what:'Prayer sessions and picnic', where:'Frasier Gardens'}, {time:'Afternoon', what:'Group gathering / Reunion Activities', where:''}, {time:'Night', what:'Fourth of July fireworks', where:''} ] },
   { title: 'Monday', date: 'July 5', items: [ {time:'Morning', what:'Farewell breakfast', where:"Tessy's house"}, {time:'', what:'Safe travels home', where:''} ] }
 ]};
