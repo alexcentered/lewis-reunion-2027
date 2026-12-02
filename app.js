@@ -85,10 +85,10 @@ function drawRings(once){
 
 /* ---------- state ---------- */
 const DEFAULT_AGENDA = { days: [
-  { title: 'Friday', date: 'July 2', items: [ {time:'Afternoon', what:'Hotel check-in', where:'Home2 Suites Fresno Northwest'}, {time:'Evening', what:'Meet & Greet', where:"Clo and Aunt Do's Place"} ] },
-  { title: 'Saturday', date: 'July 3', items: [ {time:'Daytime', what:'Reunion activities', where:'Venue TBA'}, {time:'Evening', what:'Banquet', where:'Dante Club'} ] },
-  { title: 'Sunday', date: 'July 4', items: [ {time:'Daytime', what:'Family day and picnic', where:'Frasier Gardens'}, {time:'Night', what:'Fourth of July fireworks', where:''} ] },
-  { title: 'Monday', date: 'July 5', items: [ {time:'Morning', what:'Farewell breakfast', where:'Venue TBA'} ] }
+  { title: 'Friday', date: 'July 2', items: [ {time:'Afternoon', what:'Hotel check-in', where:'Home2 Suites Fresno Northwest\nor the place you selected'}, {time:'Afternoon through Evening', what:'Meet & Greet', where:"Uncle Clo and Aunt Dot's Place"}, {time:'', what:'Pickup Swag Bag - Mingle', where:''} ] },
+  { title: 'Saturday', date: 'July 3', items: [ {time:'Daytime', what:'Reunion activities', where:'Dante Club'}, {time:'Lunch', what:'Family photo, every branch', where:''}, {time:'Evening', what:'Semi-Formal Banquet', where:'Dante Club'} ] },
+  { title: 'Sunday', date: 'July 4', items: [ {time:'Daytime', what:'Prayer sessions and picnic', where:'Frasier Gardens'}, {time:'Afternoon', what:'Group gathering / Reunion Activities', where:''}, {time:'Night', what:'Fourth of July fireworks', where:''} ] },
+  { title: 'Monday', date: 'July 5', items: [ {time:'Morning', what:'Farewell breakfast', where:"Tessy's house"}, {time:'', what:'Safe travels home', where:''} ] }
 ]};
 const DAYS = [
   { key: 'fri', label: 'Fri, July 2', long: 'Check-in and Meet & Greet' },
@@ -210,7 +210,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 function fmtDate(iso){ if (!iso) return ''; const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'}); }
 function renderAgenda(){
   const days = (S.info.agenda && S.info.agenda.days && S.info.agenda.days.length) ? S.info.agenda.days : DEFAULT_AGENDA.days;
-  $('#agenda').innerHTML = days.map(d => `<div class="card day"><div class="d">${esc(d.date)}</div><h3>${esc(d.title)}</h3><div style="margin-top:10px">${(d.items || []).map(it => `<div class="item"><div class="t">${esc(it.time || 'Time TBA')}</div><div class="w">${esc(it.what)}</div>${it.where ? `<div class="p">${esc(it.where)}</div>` : ''}</div>`).join('')}</div></div>`).join('');
+  $('#agenda').innerHTML = days.map(d => `<div class="card day"><div class="d">${esc(d.date)}</div><h3>${esc(d.title)}</h3><div style="margin-top:10px">${(d.items || []).map(it => `<div class="item"><div class="t">${esc(it.time || 'Time TBA')}</div><div class="w">${esc(it.what)}</div>${it.where ? `<div class="p">${esc(it.where).replace(/\n/g, '<br>')}</div>` : ''}</div>`).join('')}</div></div>`).join('');
 }
 /* Fees by age at the reunion (July 2, 2027). The same bands are in Code.gs (FEE_BANDS); the amounts come from the backend.
    'legacy' is what an older backend understands, so a registration still saves while the two are being updated. */
@@ -247,7 +247,7 @@ function renderInfo(){
   if (feeSet()){ $('#sFeeNote').innerHTML = feeListHtml(i.deadline); if (homeFees) homeFees.innerHTML = feeListHtml(i.deadline) + '<div class="fees-due">Register now and pay later.</div>'; }
   else { $('#sFeeNote').textContent = NO_FEES; if (homeFees) homeFees.textContent = NO_FEES; }
   const faqFees = $('#faqFees');
-  if (faqFees){ if (feeSet()) faqFees.innerHTML = feeListHtml(i.deadline) + '<div class="fees-due">You can register now and pay later.</div>'; else faqFees.textContent = NO_FEES; }
+  if (faqFees){ if (feeSet()) faqFees.innerHTML = feeListHtml(i.deadline) + '<div class="fees-due">' + esc(WORDS.faqFeesDue || 'You can register now and pay later.') + '</div>'; else faqFees.textContent = NO_FEES; }
   const p = (S.family && S.family.pay) || {};
   const ways = [p.zelle && 'Zelle: ' + p.zelle, p.cashapp && 'Cash App: ' + p.cashapp, p.venmo && 'Venmo: ' + p.venmo, p.paypal && 'PayPal: ' + p.paypal].filter(Boolean);
   /* Home, step 2: name the ways to pay once the family code has loaded them. The handles themselves stay on My Registration. */
@@ -255,7 +255,7 @@ function renderInfo(){
   if (homePay) homePay.textContent = 'Send your fees ' + (names.length ? 'by ' + names.join(names.length > 2 ? ', ' : ' or ') : 'to the committee') + ', then report the payment on My Registration. The committee confirms it and emails you a receipt.';
   const how = (ways.length ? 'Send payment by ' + ways.join(' · ') + '.' : 'The committee will post where to send payment.') + (WORDS.payHowMore ? ' ' + WORDS.payHowMore : '');
   $('#payHow').textContent = how + (p.verifier ? ' ' + p.verifier + ' confirms each payment.' : '') + (i.deadline ? ' Due by ' + fmtDate(i.deadline) + '.' : '');
-  $('#faqPay').textContent = 'Pay the committee using the method posted on your My Registration page. Then report the payment there. Your balance updates once ' + (p.verifier || "the committee's payment verifier") + ' confirms the money arrived. Until then it shows as “awaiting confirmation.”';
+  $('#faqPay').textContent = WORDS.faqPay || 'Pay the committee using the method posted on your My Registration page. Then report the payment there. Your balance updates once ' + (p.verifier || "the committee's payment verifier") + ' confirms the money arrived. Until then it shows as “awaiting confirmation.”';
   renderAgenda(); updateSummary(); renderCounts();
 }
 function renderCounts(){
