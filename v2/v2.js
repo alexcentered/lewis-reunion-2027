@@ -16,7 +16,7 @@
     ['2027-06-30', 'Last day for the hotel family rate: group code 501'],
     ['2027-07-02', 'Hotel check-in, then the meet-and-greet and swag bag pickup at Clovice and Aunt Dot’s Place'],
     ['2027-07-03', 'Reunion activities, the family photo with every branch, and the semi-formal banquet at the Dante Club'],
-    ['2027-07-04', 'Family day and picnic at Frasier Gardens, with Fourth of July fireworks'],
+    ['2027-07-04', 'Prayer sessions and picnic at Frasier Gardens, with Fourth of July fireworks'],
     ['2027-07-05', 'Farewell breakfast at Tessy’s house, then safe travels home']
   ];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
