@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(here, '..');
 let html = readFileSync(join(rootDir, 'og', 'index.html'), 'utf8');
 const home = readFileSync(join(here, 'home.html'), 'utf8');
-const V = '20261202a';   // bump with any change to v2.css or v2.js
+const V = '20261130f';   // bump with any change to v2.css or v2.js
 
 function swap(from, to, label){
   const n = html.split(from).length - 1;
@@ -60,21 +60,11 @@ const REG = [
    '<p class="sub">Which days will you be with us? Once you have booked your lodging, please let us know here. The hotel group rate has a minimum participation requirement.</p>', 'Register: Dates & lodging'],
   ['<p class="hint">A payment counts toward your balance once the committee confirms it arrived.</p>',
    '<p class="hint">A payment counts toward your balance once the committee confirms it arrived. Payment confirmation is sent via email by the committee treasurer once your payment reaches the bank. The committee will confirm it, and it will be reflected here under your registration. No payment information is stored here.</p>', 'My Registration: Payments'],
-  /* Vincent's Dec 1 email: The Reunion page, Good to know and the venue cards. */
-  ['<summary>What does it cost?</summary>', '<summary>What does it cost to register?</summary>', 'Reunion: cost question'],
-  ['<summary>My last name isn\'t Lewis or Antone.</summary>', '<summary>My last name isn\'t Lewis.</summary>', 'Reunion: last name question'],
-  ['<p>Your contact details, attendees and payments are visible only to you and the reunion committee. The “Who\'s coming” list shows only your household name, branch, city and how many people are coming, and only if you tick that box. Stories, tributes and photos you share are visible to family members who have this page.</p>',
-   '<p>Your contact details, attendees and payments are visible only to you and the reunion committee. The “Who\'s coming” list shows only your household name, branch, city, and how many people are coming, and only if you tick that box. Later, when the option is available, your stories, tributes, and photos you share will be visible to family members who have this page.</p>', 'Reunion: who can see what I enter'],
-  ['<h3>Clo and Aunt Do\'s Place</h3>', '<h3>Uncle Clo and Aunt Dot\'s Place</h3>', 'Reunion: gathering place name'],
-  ['<p id="faqPay">Pay the committee using the method they post here. Then go to My Registration and report the payment. Your balance updates once the committee\'s payment verifier confirms the money arrived. A reported payment shows as “awaiting confirmation” until then.</p>',
-   '<p id="faqPay">Pay the committee using the method posted on your My Registration page. Then report the payment under your registration number. Your balance updates once the committee\'s treasurer confirms your payment has been deposited in the bank. Until then, it shows as “awaiting confirmation.”</p>', 'Reunion: how do I pay'],
 ];
 REG.forEach(([from, to, label]) => swap(from, to, label));
 
 /* The lines app.js writes itself (the family-code box, the T-shirt label, after Save, Report a payment). */
 const WORDS = {
-  faqFeesDue: 'Please register now and pay in installments.',
-  faqPay: 'Pay the committee using the method posted on your My Registration page. Then report the payment under your registration number. Your balance updates once the committee\'s treasurer confirms your payment has been deposited in the bank. Until then, it shows as “awaiting confirmation.”',
   gateText: 'This part of the site is for members of the Lewis family. Open the link the reunion committee sent you, or enter the family code from it. This is the exciting part of this website. Please return often as the content will evolve. Enjoy',
   shirtLabel: 'Reunion T-shirt',
   doneText: 'We emailed you a private link to [their email]. It included the reunion registration fees, payment options, and a family code to return to this website to update your reservation. Use it to come back, change your registration, and report payments. This device will remember you too.',
