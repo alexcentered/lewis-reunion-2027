@@ -64,7 +64,8 @@ const CONFIG_DEFAULTS = {
   feeYouth: '',                                 // fee for ages 16 to 22 at the reunion (FEE_BANDS)
   feeInfant: '',                                // fee for ages 3 and under; 0 = free
   firstPayment: '',                             // payment plan: first payment due (yyyy-mm-dd); blank = no plan (planSteps_)
-  secondPayment: ''                             // payment plan: second payment due; the balance is due on deadline
+  secondPayment: '',                            // payment plan: second payment due; the balance is due on deadline
+  googleClientId: ''                            // back office "Sign in with Google": the OAuth Client ID (public); blank = email code only
 };
 const CONFIG_NOTES = {
   mailFrom: 'Sender address for emails sent through Brevo', mailFromName: 'Sender name on every email',
@@ -72,6 +73,7 @@ const CONFIG_NOTES = {
   treasurerEmail: 'Gets the money report every Monday morning; blank = no report',
   feeYouth: 'Fee for ages 16 to 22 at the reunion (feeAdult is 23 and older, feeChild 4 to 15)',
   feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free',
+  googleClientId: 'Back office: the Google OAuth Client ID (ends in .apps.googleusercontent.com). Blank = sign in by email code only',
   firstPayment: 'Payment plan: first payment due (helps secure the venues). Blank = no payment plan in the emails',
   secondPayment: 'Payment plan: second payment due. The balance is due on the deadline row'
 };
@@ -225,7 +227,7 @@ function doPost(e) {
 function handle_(p) {
   try {
     const action = String(p.action || '');
-    const cfg = config_();
+    let cfg = config_();
     if (action === 'info') return out_({ ok: true, info: publicInfo_(cfg) });
     // The review page has its own key per reviewer (Reviews tab), not the family code.
     if (action === 'review') return out_(review_(p, cfg, false));
@@ -233,8 +235,11 @@ function handle_(p) {
     // Pages loaded before Nov 25, 2026 saved the whole review at once, which let a stale tab undo newer work. Refused.
     if (action === 'reviewSave') return out_({ ok: false, error: 'reload', message: 'Not saved: this page has been updated. Please reload it. Your changes are kept on this device.' });
     // The committee's back office signs in with its own emailed code and session (section "admin portal"), not the family code.
+    if (action.indexOf('admin') === 0 && ensureSetup_()) cfg = config_();   // a new Code.gs sets itself up on the first back office visit
+    if (action === 'adminInfo') return out_({ ok: true, google: googleClientId_(cfg) });
     if (action === 'adminCode') return out_(adminCode_(p, cfg));
     if (action === 'adminLogin') return out_(locked_(() => adminLogin_(p, cfg)));
+    if (action === 'adminGoogle') return out_(locked_(() => adminGoogle_(p, cfg)));
     if (action === 'adminLogout') return out_(adminLogout_(p));
     if (action === 'admin') return out_(adminHandle_(p, cfg));
     if (!codeOk_(p.code, cfg)) return out_({ ok: false, error: 'code', message: 'That family code is not right. Please use the link the committee sent you.' });
@@ -754,6 +759,31 @@ function balances_() {
  * columns to Payments and "Mail opt-out" to Registrations, creates the private photo folder if needed and
  * keeps it private, installs the triggers, syncs photo sharing with the Visible boxes, and asks Google for permissions.
  */
+/* Bump SETUP_VERSION whenever setup() learns something new (a tab, a column, a Config key, a trigger). A deployed Code.gs
+   whose version the Script Properties have not seen runs setup() by itself, once, on the first back office visit or the
+   next hourly mail run (ensureSetup_), so nobody has to remember "Run setup" after pasting or after an automatic deploy. */
+const SETUP_VERSION = '2026-12-03';
+
+/** Runs setup() once per SETUP_VERSION. Returns true when it ran. A failure is logged and retried after 10 minutes. */
+function ensureSetup_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('setupVersion') === SETUP_VERSION) return false;
+  const cache = CacheService.getScriptCache();
+  if (cache.get('setupfail')) return false;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return false;
+  try {
+    if (props.getProperty('setupVersion') === SETUP_VERSION) return false;
+    setup();
+    console.log('Setup ran by itself for version ' + SETUP_VERSION + '.');
+    return true;
+  } catch (err) {
+    cache.put('setupfail', '1', 600);
+    console.error('Automatic setup failed (run setup from the editor to see why): ' + (err && err.message));
+    return false;
+  } finally { lock.releaseLock(); }
+}
+
 function setup() {
   ensureTab_(TAB.mail, MAIL_HEADERS);
   sheet_(TAB.pay);                              // a clear "Missing tab" error beats creating a one-column Payments tab
@@ -774,6 +804,7 @@ function setup() {
   installTriggers_();
   syncPhotoSharing();
   recompute_();
+  PropertiesService.getScriptProperties().setProperty('setupVersion', SETUP_VERSION);
   let hasKey = false, hasClaude = false;
   try { hasKey = !!PropertiesService.getScriptProperties().getProperty('BREVO_API_KEY'); } catch (err) {}
   try { hasClaude = !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY'); } catch (err) {}
@@ -1521,6 +1552,7 @@ function logMail_(msg, via) { appendMail_(mailRow_(msg, 'Sent', 1, '', new Date(
  * do not delete rows by hand while a drain is running.
  */
 function drainMailQueue(maxMs) {
+  ensureSetup_();                    // the hourly run also finishes setting up a newly deployed Code.gs
   const claim = locked_(claim_);
   if (claim.error === 'busy') { console.log('Mail queue: the sheet is busy; try again in a minute.'); return claim; }
   const res = send_(claim, maxMs);   // the trigger passes an event object here, which send_ ignores
@@ -2339,6 +2371,9 @@ const ADMIN_CODES_PER_HOUR = 5;      // codes one address may ask for in an hour
 const ADMIN_SESSION_DAYS = 7;        // a sign-in lasts this long on a device
 const REQUESTS_PER_HOUR = 5;         // change requests one household may send in an hour
 const ADMIN_GENERIC = { ok: true, message: 'If that address is on the committee list, a sign-in code is on its way. It works for ' + ADMIN_CODE_MINUTES + ' minutes. Check your spam folder too.' };
+const GOOGLE_TOKENINFO = 'https://oauth2.googleapis.com/tokeninfo?id_token=';
+const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
+const GOOGLE_BAD = { ok: false, error: 'login', message: 'Google sign-in did not work. Try again, or use the email code.' };
 const ADMIN_BAD_CODE = { ok: false, error: 'login', message: 'That code is not right, or it has expired. Ask for a new one.' };
 /* Registrations columns the portal may change. Attendees have their own op (regAttendees) because they decide the fee. */
 const ADMIN_REG_FIELDS = ['First', 'Middle', 'Last', 'Preferred', 'Email', 'Phone', 'City', 'State', 'Branch', 'Parents', 'Grandparent', 'Spouse',
@@ -2427,6 +2462,11 @@ function adminLogin_(p, cfg) {
   cache.remove(k);
   const a = adminFind_(email);
   if (!a) return ADMIN_BAD_CODE;
+  return adminIssue_(a, 'Signed in');
+}
+
+/** A new 7-day session for an admin who has just proved who they are (email code or Google). Stores only its hash. */
+function adminIssue_(a, how) {
   const token = newToken_(), props = PropertiesService.getScriptProperties(), now = Date.now();
   // Throw away sessions that have run out, so the Script Properties never fill up.
   const all = props.getProperties();
@@ -2436,10 +2476,10 @@ function adminLogin_(p, cfg) {
     try { s = JSON.parse(all[key]); } catch (err) {}
     if (!s || !(s.x > now)) props.deleteProperty(key);
   });
-  props.setProperty('adm:' + hash_(token), JSON.stringify({ e: email, x: now + ADMIN_SESSION_DAYS * 864e5 }));
+  props.setProperty('adm:' + hash_(token), JSON.stringify({ e: a.email, x: now + ADMIN_SESSION_DAYS * 864e5 }));
   const sh = sheet_(TAB.admins), H = headers_(sh);
   if (H.col['Last login'] !== undefined) sh.getRange(a.index, H.col['Last login'] + 1).setValue(new Date());
-  audit_(a, 'Signed in', a.email, '');
+  audit_(a, how, a.email, '');
   return { ok: true, session: token, me: { name: a.name, email: a.email, level: a.level } };
 }
 
@@ -2462,6 +2502,36 @@ function adminLogout_(p) {
   const token = String(p.session || '');
   if (/^[a-f0-9]{32,64}$/.test(token)) PropertiesService.getScriptProperties().deleteProperty('adm:' + hash_(token));
   return { ok: true };
+}
+
+/** The Config googleClientId when it looks like a Google OAuth Client ID, else ''. Public: the page needs it to show the button. */
+function googleClientId_(cfg) {
+  const id = str_(cfg.googleClientId).trim();
+  return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id) ? id : '';
+}
+
+/**
+ * action adminGoogle { credential } (inside locked_): "Sign in with Google". The credential is the ID token Google gave the
+ * page. Google's tokeninfo endpoint checks its signature; this checks it was made for our Client ID, by Google, for a
+ * verified address, and has not expired. Then the address must be an active Admins row, as with the email code. The
+ * address is shown back only to the person who proved they own it. Neither the token nor Google's answer is logged.
+ */
+function adminGoogle_(p, cfg) {
+  const cid = googleClientId_(cfg);
+  if (!cid) return { ok: false, error: 'google', message: 'Google sign-in is not set up yet. Use the email code.' };
+  const cred = String(p.credential || '');
+  if (cred.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(cred)) return GOOGLE_BAD;
+  let info = null;
+  try {
+    const res = UrlFetchApp.fetch(GOOGLE_TOKENINFO + encodeURIComponent(cred), { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return GOOGLE_BAD;
+    info = JSON.parse(res.getContentText());
+  } catch (err) { console.warn('Google sign-in check failed'); return GOOGLE_BAD; }
+  if (!info || info.aud !== cid || GOOGLE_ISSUERS.indexOf(info.iss) < 0 || String(info.email_verified) !== 'true' || !(Number(info.exp) * 1000 > Date.now())) return GOOGLE_BAD;
+  const email = String(info.email || '').toLowerCase();
+  const a = adminFind_(email);
+  if (!a) return { ok: false, error: 'login', message: 'The Google account ' + email + ' is not on the committee list. Ask an Admin to add it under Settings, or sign in with the email code.' };
+  return adminIssue_(a, 'Signed in with Google');
 }
 
 /** One Audit row: who did what to which row. Never holds a code, a token or a request body. */

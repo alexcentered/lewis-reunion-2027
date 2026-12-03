@@ -209,6 +209,45 @@
   }
 
   /* ---------- sign in ---------- */
+  /* "Sign in with Google" shows only when the Config tab has googleClientId (the backend says so in adminInfo). Google's
+     script is loaded only then, and only on this page. The button hands back an ID token, which the backend checks with
+     Google before it issues the same session as the email code. */
+  var GSI = 'https://accounts.google.com/gsi/client', gInfo = null, gLoad = null, gInit = '', gCallback = null;
+  function googleId() {
+    if (!gInfo) gInfo = call({ action: 'adminInfo' }, 20000).then(function (r) { if (!r || !r.ok) gInfo = null; return r && r.ok ? r.google || '' : ''; });
+    return gInfo;
+  }
+  function loadGsi() {
+    if (!gLoad) gLoad = new Promise(function (ok, no) {
+      if (window.google && google.accounts && google.accounts.id) return ok();
+      var sc = document.createElement('script'); sc.src = GSI; sc.async = true;
+      sc.onload = function () { ok(); }; sc.onerror = function () { gLoad = null; no(new Error('gsi')); };
+      document.head.appendChild(sc);
+    });
+    return gLoad;
+  }
+  function isDark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : !(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  }
+  function googleButton(box, onCredential) {
+    gCallback = onCredential;
+    googleId().then(function (cid) {
+      if (!cid || !box.isConnected) return;
+      return loadGsi().then(function () {
+        if (!box.isConnected) return;
+        if (gInit !== cid) {
+          google.accounts.id.initialize({ client_id: cid, ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, itp_support: true,
+            callback: function (r) { if (gCallback && r && r.credential) gCallback(r.credential); } });
+          gInit = cid;
+        }
+        var holder = h('div', { class: 'gbtn' });
+        box.replaceChildren(holder, h('div', { class: 'or' }, 'or by email'));
+        google.accounts.id.renderButton(holder, { type: 'standard', theme: isDark() ? 'filled_black' : 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', logo_alignment: 'left', width: Math.max(220, Math.min(360, holder.clientWidth || 320)) });
+      });
+    }).catch(function () { box.replaceChildren(); });
+  }
+
   function signOut(message) {
     if (S.session) call({ action: 'adminLogout', session: S.session });
     S.session = null; S.me = null; S.d = null; S.draft = {}; store.set(SKEY, null);
@@ -223,7 +262,8 @@
       if (step === 'email') {
         var em = h('input', { class: 'in', type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com', value: email, required: true });
         var btn = h('button', { class: 'btn pri', type: 'submit' }, 'Email me a code');
-        box.replaceChildren(h('h1', null, 'Back office'), h('p', { class: 'lead' }, 'Lewis Family Reunion 2027 · committee only'),
+        var gBox = h('div', { class: 'gbox' });
+        box.replaceChildren(h('h1', null, 'Back office'), h('p', { class: 'lead' }, 'Lewis Family Reunion 2027 · committee only'), gBox,
           h('form', { class: 'stack', onsubmit: function (e) {
             e.preventDefault(); email = em.value.trim().toLowerCase();
             if (!email) return;
@@ -235,6 +275,15 @@
             });
           } }, field('Your email', em), btn, msg,
           h('p', { class: 'note' }, 'Only addresses on the Admins tab of the reunion Sheet can sign in. Ask an Admin to add you.')));
+        googleButton(gBox, function (credential) {
+          draw('Checking with Google…');
+          call({ action: 'adminGoogle', credential: credential }).then(function (res) {
+            if (!res.ok) return draw(res.message || 'Google sign-in did not work.', true);
+            S.session = res.session; S.me = res.me; store.set(SKEY, res.session);
+            if (res.me && res.me.email) store.set(EKEY, res.me.email);
+            start();
+          });
+        });
         setTimeout(function () { em.focus(); }, 0);
       } else {
         var code = h('input', { class: 'in code-in', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]{6}', placeholder: '000000', required: true });
