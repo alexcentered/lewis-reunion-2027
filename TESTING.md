@@ -86,8 +86,8 @@ Use Safari on an iPhone, since that's what most of the family uses. Tick each bo
 
 ## Apps Script redeploy notes (for any future `Code.gs` change)
 
-- Paste → Save → **Deploy → Manage deployments → Edit → New version → Deploy**. Never "New deployment", which would change the URL.
-- Run `setup` again only when a change adds new Google permissions (Google will prompt you), like this one did.
+- Paste → Save → **Deploy → Manage deployments → Edit → New version → Deploy**. Never "New deployment", which would change the URL. Or let GitHub do it: [docs/DEPLOY.md](docs/DEPLOY.md).
+- A new version runs `setup` by itself on the first back office visit or the next hourly run. Run `setup` from the editor only when a change adds new Google permissions (Google will prompt you).
 - The **Reunion** menu in the Sheet: *Refresh balances and status*, *Send queued mail now*, *Send me a test email*, *Send approved updates now*, *Send the money report now*, *Draft update with AI*, *Email me this draft*, *Sync photo privacy*, *Make review links*, *Run setup*.
 - Keep `PHOTO_MAX_BYTES` in `Code.gs` and `PHOTO.maxUpload` in `app.js` the same (6 MB).
 
@@ -214,7 +214,7 @@ Checks for a committee update to every household. Do them after `setup` has been
 
 # Back office
 
-Do these after the new `Code.gs` is pasted, `setup` has been run (it adds the **Admins**, **Audit** and **Requests** tabs) and the deployment has a new version. You need a phone and an inbox you can read.
+Do these after the new `Code.gs` is deployed with a new version. You need a phone and an inbox you can read. The first back office visit sets the backend up by itself (it adds the **Admins**, **Audit** and **Requests** tabs and the `googleClientId` Config row), so the first page load can take half a minute.
 
 **Sign in**
 - [ ] Sheet → **Admins**: your row is there with Level `Admin` and **Active** ticked (`setup` adds whoever runs it).
@@ -222,6 +222,12 @@ Do these after the new `Code.gs` is pasted, `setup` has been run (it adds the **
 - [ ] Type a wrong code: "That code is not right". Type the right one: the Dashboard opens with your name at the top.
 - [ ] Try an address that is not on Admins: the page says the same "If that address is on the committee list..." and no email arrives.
 - [ ] Sheet → **Audit**: a `Signed in` row with your name. No code anywhere on the tab.
+
+**Sign in with Google (after `googleClientId` is set, docs/ADMIN.md)**
+- [ ] Reload the sign-in page: a **Sign in with Google** button sits above "or by email".
+- [ ] Press it and pick the Google account on your Admins row: the Dashboard opens. **Audit** has `Signed in with Google`.
+- [ ] Sign out, press it again and pick a Google account that is not on Admins: the page names that address and says it is not on the committee list.
+- [ ] Clear `googleClientId`, reload: the button is gone and the email code still works.
 
 **A payment**
 - [ ] On the website, open your test household's private link and report a $1 payment on My Registration.

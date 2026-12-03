@@ -1,0 +1,94 @@
+# Deploys apps-script/Code.gs to the reunion's Apps Script project whenever it changes on main, so nobody has to paste it
+# into the editor. It keeps the same /exec URL (it updates the deployment config.js already points at, never makes a new
+# one), then wakes the backend so it runs setup() by itself (ensureSetup_, SETUP_VERSION in Code.gs).
+#
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions). Until both exist, the job says so and
+# stops without failing. How to make them: docs/DEPLOY.md.
+#   CLASPRC_JSON    the whole ~/.clasprc.json from `npx @google/clasp@2.4.2 login` on the account that owns the script
+#   APPS_SCRIPT_ID  Apps Script editor -> Project Settings -> Script ID
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/Code.gs']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the secrets are set
+        id: gate
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ]; then
+            echo "::notice::Automatic deploy is not set up yet (CLASPRC_JSON and APPS_SCRIPT_ID secrets). Paste Code.gs by hand, or follow docs/DEPLOY.md."
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'yes'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'yes'
+        with:
+          node-version: 20
+
+      - name: Check Code.gs before it goes anywhere
+        if: steps.gate.outputs.ready == 'yes'
+        run: |
+          node --check - < apps-script/Code.gs
+          if git grep -qiE 'xkeysib-[0-9a-f]' || git grep -qE 'sk-ant-api[0-9]'; then echo "::error::A secret key is in the repo. Not deploying."; exit 1; fi
+          ID=$(grep -oE 'macros/s/[A-Za-z0-9_-]+/exec' config.js | head -1 | sed -E 's#macros/s/([^/]+)/exec#\1#')
+          if [ -z "$ID" ]; then echo "::error::config.js has no Apps Script /exec URL, so there is no deployment to update."; exit 1; fi
+          echo "DEPLOYMENT_ID=$ID" >> "$GITHUB_ENV"
+          echo "EXEC_URL=https://script.google.com/macros/s/$ID/exec" >> "$GITHUB_ENV"
+
+      - name: Sign in to Apps Script
+        if: steps.gate.outputs.ready == 'yes'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          mkdir -p build
+          node -e 'require("fs").writeFileSync(".clasp.json", JSON.stringify({ scriptId: process.env.APPS_SCRIPT_ID, rootDir: "build", fileExtension: "gs" }))'
+          npm install --no-save --silent @google/clasp@2.4.2
+
+      - name: Pull the project, put in the new Code.gs, push it
+        if: steps.gate.outputs.ready == 'yes'
+        run: |
+          npx clasp pull
+          ls build
+          if [ ! -f build/Code.gs ]; then echo "::error::The Apps Script project has no file named Code. Files there: $(ls build | tr '\n' ' ')"; exit 1; fi
+          cp apps-script/Code.gs build/Code.gs
+          npx clasp push --force
+
+      - name: New version on the same deployment
+        if: steps.gate.outputs.ready == 'yes'
+        run: npx clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+
+      - name: Wake the backend so it sets itself up
+        if: steps.gate.outputs.ready == 'yes'
+        run: |
+          sleep 5
+          OUT=$(curl -sSL --max-time 120 -H 'Content-Type: text/plain;charset=utf-8' -d '{"action":"adminInfo"}' "$EXEC_URL")
+          echo "$OUT" | grep -q '"ok":true' && echo "Backend answered after the deploy." || { echo "::warning::The backend did not answer as expected after the deploy. Check Executions in the Apps Script editor."; echo "$OUT" | head -c 300; }
+
+      - name: Forget the sign-in
+        if: always() && steps.gate.outputs.ready == 'yes'
+        run: rm -f "$HOME/.clasprc.json" .clasp.json

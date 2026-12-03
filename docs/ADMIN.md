@@ -6,7 +6,7 @@ The page is not linked from the site and is marked noindex. It works on a phone.
 
 ## Signing in
 
-1. Open https://lewisfamilyroots.com/admin/ and type your email.
+1. Open https://lewisfamilyroots.com/admin/. Press **Sign in with Google** if it is there and your Admins email is a Google account (see "Sign in with Google" below), or type your email.
 2. If that address is an active row on the **Admins** tab, a 6-digit code arrives within a minute (from `committee@lewisfamilyroots.com`; check spam). The page shows the same answer for any address, so it cannot be used to find out who is on the committee.
 3. Type the code. It works once, for 10 minutes. Five wrong tries throw it away; ask for a new one.
 4. You stay signed in on that device for 7 days. **Sign out** ends it at once.
@@ -55,10 +55,12 @@ The page itself (`admin/`) goes live with a commit to `main`, like the rest of t
 
 The backend is `apps-script/Code.gs`:
 
+Either let GitHub deploy it (set up once, see [DEPLOY.md](DEPLOY.md)), or by hand:
+
 1. Extensions → Apps Script. Select all, paste the new file, Save.
-2. Run `setup` once from the function menu. It makes the Admins, Audit and Requests tabs, adds you as Admin, and adds nothing else twice. No new Google permissions are needed.
-3. Deploy → **Manage deployments** → pencil → Version **New version** → Deploy. Never "New deployment": that makes a new `/exec` URL and breaks `config.js`.
-4. Open the page, sign in, and add the rest of the committee under **Settings → Who can sign in**.
+2. Deploy → **Manage deployments** → pencil → Version **New version** → Deploy. Never "New deployment": that makes a new `/exec` URL and breaks `config.js`.
+3. Open the page. The first visit after a new version sets the backend up by itself (the Admins, Audit and Requests tabs, you as the first Admin, new Config rows) before it answers, so it can take half a minute. Running `setup` from the editor does the same and does no harm.
+4. Sign in and add the rest of the committee under **Settings → Who can sign in**.
 
 ## Troubleshooting
 
@@ -71,6 +73,14 @@ The backend is `apps-script/Code.gs`:
 | "That row has changed in the Sheet" | Someone edited or sorted the tab. Press Reload. |
 | Page says "Not connected" | `config.js` has no `apiUrl`. |
 
-## Later: Google Sign-In
+## Sign in with Google
 
-Free and about an hour of work, with no new service (Supabase is not needed for this). Alex creates an OAuth Client ID (type Web) in Google Cloud Console with the origin `https://lewisfamilyroots.com`, consent screen External, scopes openid, email and profile only. That needs no verification review, no billing and no client secret. The client ID is public and goes in `config.js`. The page shows a "Sign in with Google" button; the backend checks Google's ID token (audience, verified email, expiry), matches the email on Admins, and issues the same 7-day session as the email code. Members without a Google address keep using the email code.
+Committee members whose Admins email is a Google account (Gmail, or a work or school Google account) can press **Sign in with Google** instead of waiting for a code. It is free and needs no billing. The button appears only once the Config tab has a `googleClientId`. Setting it up takes about 10 minutes, once:
+
+1. Open https://console.cloud.google.com/ with the reunion's Google account. Make a project (any name, such as "Lewis Reunion").
+2. APIs & Services → **OAuth consent screen** (Google Auth Platform → Branding): app name "Lewis Reunion back office", your email as support and developer contact. Audience: **External**. Publish it (In production). It asks only for name, email and profile, so Google does not review it.
+3. APIs & Services → **Credentials** → Create credentials → **OAuth client ID** → Application type **Web application**, name "Back office". Under **Authorized JavaScript origins** add `https://lewisfamilyroots.com`. No redirect URIs. Create.
+4. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`; there is no secret to keep). Paste it into the Config tab as the value of `googleClientId` (the row is added by setup).
+5. Open https://lewisfamilyroots.com/admin/ and press **Sign in with Google**.
+
+The page hands Google's answer (an ID token) to the backend, which checks it with Google: made for this Client ID, by Google, for a verified address, not expired. The address must then be an active Admins row, exactly as for the email code, and the same 7-day session follows. The Audit tab says `Signed in with Google`. Someone whose Google address is not on Admins is told so and gets nothing. Clearing `googleClientId` takes the button away; the email code always works.
