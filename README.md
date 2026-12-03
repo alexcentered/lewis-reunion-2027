@@ -21,7 +21,7 @@ Working on the code? Start with **[AGENTS.md](AGENTS.md)**: architecture, every 
 ### Privacy
 
 - **Public, no code needed:** dates, schedule, hotel, venues, things to do in Fresno and the FAQ.
-- **Family code needed:** the family tree, the "Who's coming" list, stories, photos, the marketplace and registration. The code is built into the link the committee shares (`?c=…`), so relatives just tap the link. The code is set on the Sheet's **Config** tab (`familyCode`). Change it to retire an old link.
+- **Family code needed:** the family tree, the "Who's coming" list, stories, photos, the marketplace and registration. The code is built into the link the committee shares (`?c=…`), so relatives just tap the link. The code is set on the Sheet's **Config** tab (`familyCode`). Capitals do not matter. The `familyCodeAlso` row can list other codes that work too, separated by commas. Change `familyCode` to retire an old link.
 - **Private to the household and the committee:** contact details, attendees and payments. Each household gets a private edit link by email. Only a SHA-256 hash of that link's token is stored.
 - **Payments:** a reported payment never lowers the balance. It counts only after the committee sets its **Status** to `Confirmed` on the **Payments** tab.
 
@@ -67,7 +67,7 @@ Do these once, in order, before telling the family that registration is open.
 7. **Texts and the flyer.** Open `https://lewisfamilyroots.com/share/`, copy a message, attach the flyer. See [docs/OUTREACH.md](docs/OUTREACH.md).
 8. **During the day.** Watch the Registrations tab fill. On MailQueue, anything not `Sent` says why in `Last error`. When a payment arrives, set its Status to `Confirmed` on the Payments tab; the household gets a receipt.
 
-If the family link gets out, change `familyCode` on the Config tab and share the new link. Households that already registered keep their own private links.
+If the family link gets out, change `familyCode` on the Config tab (and clear `familyCodeAlso`) and share the new link. Households that already registered keep their own private links.
 
 ## Committee guide
 

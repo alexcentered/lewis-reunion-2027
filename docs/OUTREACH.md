@@ -18,7 +18,7 @@ Without a family code the page still works, but the link and the QR code are the
 
 - **Family only.** The family link, the QR code made from it and the flyer that prints the code let anyone register and read the family pages. Send them by text, email or hand. Do not post them on a public page or a public social media post.
 - **Never put the family code in this repository.** The repo is public. The drafts below use `[FAMILY LINK]` on purpose. A flyer or QR picture made with the code belongs in the committee's Drive or on a phone, not here.
-- **If the link leaks**, change `familyCode` on the Config tab. Old links, old QR codes and old flyers stop working at once; open the share page, type the new code, and make new ones. Households that already registered keep their own private links.
+- **If the link leaks**, change `familyCode` on the Config tab and clear `familyCodeAlso`. Old links, old QR codes and old flyers stop working at once; open the share page, type the new code, and make new ones. Households that already registered keep their own private links.
 - **No emojis** in committee messages, here or anywhere else.
 
 ## The text messages

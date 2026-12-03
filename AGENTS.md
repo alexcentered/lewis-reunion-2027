@@ -116,7 +116,8 @@ The round medallion appears twice in the markup and once on screen: `.hero-logo`
 
 | Key | Meaning | Default when blank |
 |---|---|---|
-| `familyCode` | The code in the shared link (`?c=`) and typed at gates. Change it to retire old links. | none; nothing family-only works without it |
+| `familyCode` | The code in the shared link (`?c=`) and typed at gates. Capitals never matter (`codeOk_` lowercases both sides). Change it to retire old links. | none; nothing family-only works without it |
+| `familyCodeAlso` | More codes that `codeOk_` also accepts, comma-separated, any capitals (e.g. a shorter one people remember). Links and emails are still built with `familyCode`. Sheet-only, like `familyCode`. | blank = only `familyCode` |
 | `siteUrl` | The site address, used to build private links in email. | none |
 | `siteLive` | `Yes` turns on private links and registration codes in email. Anything else sends a plain receipt (`receipt0`) and leaves tokens alone. | treated as No |
 | `email` | The committee address shown in email footers, used as Reply-To when `mailReplyTo` is blank, and as the recipient of committee notifications. | none |
@@ -154,7 +155,7 @@ The site calls the `/exec` URL with `POST` and a JSON body: `{ action, code, ...
 
 1. Reads Config.
 2. Answers `info` without a code (public data: agenda, fees, deadline, room block, committee email), and `review` / `reviewPart` with a review key instead of the family code (`review_`: the key must be 2 to 64 lowercase letters, digits or dashes and match a Reviews `Key`; every failure answers the same `error:'review'`; `reviewPart` runs inside `locked_`, writes only the part it names (`order`, `wording` or `register`), refuses a save whose `rev` for that part is out of date (`error:'conflict'` with the saved data) and refuses `Data` over `REVIEW_TEXT_MAX`; the old whole-review `reviewSave` is refused with `error:'reload'`).
-3. Checks `code` against `familyCode` with `codeOk_`. A wrong code returns `{ ok:false, error:'code' }`.
+3. Checks `code` against `familyCode` and `familyCodeAlso` with `codeOk_` (capitals ignored). A wrong code returns `{ ok:false, error:'code' }`.
    Also before the code check, the back office actions (see "Back office" below): `adminInfo`, `adminCode`, `adminLogin` and `adminGoogle` (both inside `locked_`), `adminLogout` and `admin`. Any action starting with `admin` first calls `ensureSetup_` (see "Setting itself up" below).
 4. Dispatches on `action`: `family`, `tree`, `mine`, `register`, `report`, `post`, `resend`, `request` (`familyRequest_`: the household token, a request up to 1500 characters, five per household an hour (`REQUESTS_PER_HOUR`), a Requests row with Source `family`, and an email to Config `email` when `notifyCommittee` is Yes; answers with the fresh `mine`). Writers run inside `locked_` (a script lock, 25 s wait; when it times out the answer is `error:'busy'`, nothing was written, and the site retries a registration by itself up to three times).
 
