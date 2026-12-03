@@ -1015,6 +1015,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
             <div class="msg" id="payMsg" aria-live="polite"></div>
           </div>
         </div>
+        <div class="card" style="margin-top:18px">
+          <h3>Ask the committee for a change</h3>
+          <p class="hint">Something you cannot change on the form, such as a payment that went to the wrong household, a refund, or a room question. The committee answers by email.</p>
+          <div id="meRequests"></div>
+          <label for="reqText" style="margin-top:12px">What would you like changed?</label>
+          <textarea id="reqText" rows="3" maxlength="1500" placeholder="Please move my $95 Zelle payment to my mother's household."></textarea>
+          <button type="button" class="btn" id="reqBtn" style="margin-top:12px">Send to the committee</button>
+          <div class="msg" id="reqMsg" aria-live="polite"></div>
+        </div>
         <div class="row" style="margin-top:18px"><a class="btn quiet sm" href="#register">Edit my registration</a><button type="button" class="btn quiet sm" data-new-household>Register a different household</button></div>
         <p class="hint" style="margin-top:8px">Registering someone else too, such as a parent? Use “Register a different household”. This one stays saved, and its private link is in your email.</p>
       </div>
@@ -1034,6 +1043,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <div class="toast" id="toast" role="alert" hidden></div>
 <script src="../tree-engine.js?v=20261109"></script>
 <script src="../tree.js?v=20261109"></script>
-<script src="../app.js?v=20261202b"></script>
+<script src="../app.js?v=20261203"></script>
 </body>
 </html>

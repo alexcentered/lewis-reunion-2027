@@ -17,11 +17,14 @@
  * Money (section "money"): Holders, Expenses, Transfers and Budget are the treasurer's tabs; the Money tab is a summary the
  * script rewrites after every edit (moneySummary_), and moneyReport() emails it to Config treasurerEmail every Monday.
  * Templates (section "templates"): reusable emails with {{fields}} for Updates rows, and two rows that word the registration email.
- * Tabs this file writes to: Registrations, Payments, Entries, Config, MailQueue, Updates, Templates, Contacts, Reviews and the money tabs (created by setup()).
+ * Admin portal (section "admin portal", at the end): the committee's back office at /admin/, signed in by an emailed code.
+ * Tabs this file writes to: Registrations, Payments, Entries, Config, MailQueue, Updates, Templates, Contacts, Reviews, Admins, Audit,
+ * Requests and the money tabs (created by setup()).
  */
 
 const TAB = { reg: 'Registrations', pay: 'Payments', ent: 'Entries', cfg: 'Config', agenda: 'Agenda', branches: 'Branches', names: 'Names', people: 'People', treeNotes: 'Tree notes', mail: 'MailQueue', updates: 'Updates',
-  holders: 'Holders', exp: 'Expenses', xfer: 'Transfers', budget: 'Budget', money: 'Money', tpl: 'Templates', contacts: 'Contacts', reviews: 'Reviews' };
+  holders: 'Holders', exp: 'Expenses', xfer: 'Transfers', budget: 'Budget', money: 'Money', tpl: 'Templates', contacts: 'Contacts', reviews: 'Reviews',
+  admins: 'Admins', audit: 'Audit', requests: 'Requests' };
 /* Mail layer constants. MAIL_RESERVE keeps a few MailApp sends back so the committee's own scripts never hit zero. */
 const MAIL_RESERVE = 5;
 const MAIL_HEADERS = ['Queued', 'To', 'Subject', 'Html', 'Text', 'Status', 'Attempts', 'Last error', 'Sent', 'Via', 'Key', 'Kind', 'Household ID'];
@@ -61,7 +64,8 @@ const CONFIG_DEFAULTS = {
   feeYouth: '',                                 // fee for ages 16 to 22 at the reunion (FEE_BANDS)
   feeInfant: '',                                // fee for ages 3 and under; 0 = free
   firstPayment: '',                             // payment plan: first payment due (yyyy-mm-dd); blank = no plan (planSteps_)
-  secondPayment: ''                             // payment plan: second payment due; the balance is due on deadline
+  secondPayment: '',                            // payment plan: second payment due; the balance is due on deadline
+  googleClientId: ''                            // back office "Sign in with Google": the OAuth Client ID (public); blank = email code only
 };
 const CONFIG_NOTES = {
   mailFrom: 'Sender address for emails sent through Brevo', mailFromName: 'Sender name on every email',
@@ -69,6 +73,7 @@ const CONFIG_NOTES = {
   treasurerEmail: 'Gets the money report every Monday morning; blank = no report',
   feeYouth: 'Fee for ages 16 to 22 at the reunion (feeAdult is 23 and older, feeChild 4 to 15)',
   feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free',
+  googleClientId: 'Back office: the Google OAuth Client ID (ends in .apps.googleusercontent.com). Blank = sign in by email code only',
   firstPayment: 'Payment plan: first payment due (helps secure the venues). Blank = no payment plan in the emails',
   secondPayment: 'Payment plan: second payment due. The balance is due on the deadline row'
 };
@@ -222,13 +227,21 @@ function doPost(e) {
 function handle_(p) {
   try {
     const action = String(p.action || '');
-    const cfg = config_();
+    let cfg = config_();
     if (action === 'info') return out_({ ok: true, info: publicInfo_(cfg) });
     // The review page has its own key per reviewer (Reviews tab), not the family code.
     if (action === 'review') return out_(review_(p, cfg, false));
     if (action === 'reviewPart') return out_(locked_(() => review_(p, cfg, true)));
     // Pages loaded before Nov 25, 2026 saved the whole review at once, which let a stale tab undo newer work. Refused.
     if (action === 'reviewSave') return out_({ ok: false, error: 'reload', message: 'Not saved: this page has been updated. Please reload it. Your changes are kept on this device.' });
+    // The committee's back office signs in with its own emailed code and session (section "admin portal"), not the family code.
+    if (action.indexOf('admin') === 0 && ensureSetup_()) cfg = config_();   // a new Code.gs sets itself up on the first back office visit
+    if (action === 'adminInfo') return out_({ ok: true, google: googleClientId_(cfg) });
+    if (action === 'adminCode') return out_(adminCode_(p, cfg));
+    if (action === 'adminLogin') return out_(locked_(() => adminLogin_(p, cfg)));
+    if (action === 'adminGoogle') return out_(locked_(() => adminGoogle_(p, cfg)));
+    if (action === 'adminLogout') return out_(adminLogout_(p));
+    if (action === 'admin') return out_(adminHandle_(p, cfg));
     if (!codeOk_(p.code, cfg)) return out_({ ok: false, error: 'code', message: 'That family code is not right. Please use the link the committee sent you.' });
     switch (action) {
       case 'family': return out_(familyData_(cfg));
@@ -238,6 +251,7 @@ function handle_(p) {
       case 'report': return out_(locked_(() => report_(p, cfg)));
       case 'post': return out_(locked_(() => post_(p, cfg)));
       case 'resend': return out_(locked_(() => resend_(p, cfg)));
+      case 'request': return out_(locked_(() => familyRequest_(p, cfg)));
     }
     return out_({ ok: false, error: 'unknown_action' });
   } catch (err) {
@@ -308,10 +322,7 @@ function register_(p, cfg) {
     grandparent: clean_(r.grandparent, 200), spouse: clean_(r.spouse, 120), lodging: clean_(r.lodging, 80),
     diet: clean_(r.diet, 80), needs: clean_(r.needs, 1000), arrive: clean_(r.arrive, 10), depart: clean_(r.depart, 10)
   };
-  const att = (Array.isArray(r.attendees) ? r.attendees : []).slice(0, 30).map(a => ({
-    name: clean_(a.name, 80), band: bandOf_(a.ageBand || a.band, clean_(a.age, 10)), age: clean_(a.age, 10), shirt: clean_(a.shirt, 12),
-    diet: /^none$/i.test(clean_(a.diet, 40)) ? '' : clean_(a.diet, 40)
-  })).filter(a => a.name);
+  const att = attendees_(r.attendees);
   const days = (Array.isArray(r.days) ? r.days : []).filter(d => DAY_LABELS[d]);
   const miss = [];
   if (!v.first) miss.push('first name'); if (!v.last) miss.push('last name');
@@ -345,13 +356,12 @@ function register_(p, cfg) {
   const data = {
     'Updated': now, 'First': v.first, 'Middle': v.middle, 'Last': v.last, 'Birth surname': v.birthSurname, 'Preferred': v.preferred,
     'Email': v.email, 'Phone': v.phone, 'City': v.city, 'State': v.state, 'Branch': v.branch, 'Parents': v.parents,
-    'Grandparent': v.grandparent, 'Spouse': v.spouse,
-    'Adults': att.filter(a => adultBand_(a.band)).length, 'Children': att.filter(a => !adultBand_(a.band)).length,
-    'Attendees': att.map(a => [a.name, bandShort_(a.band), a.age, a.shirt, a.diet].join(' · ')).join('\n'),
-    'Shirt sizes': shirtSummary_(att), 'Days': days.map(d => DAY_LABELS[d]).join(', '),
-    'Arrive': v.arrive, 'Depart': v.depart, 'Nights': nights, 'Lodging': v.lodging, 'Diet': dietSummary_(att) || v.diet, 'Needs': v.needs,
+    'Grandparent': v.grandparent, 'Spouse': v.spouse, 'Days': days.map(d => DAY_LABELS[d]).join(', '),
+    'Arrive': v.arrive, 'Depart': v.depart, 'Nights': nights, 'Lodging': v.lodging, 'Needs': v.needs,
     'Show on list': r.showOnList === false ? 'No' : 'Yes'
   };
+  Object.assign(data, attendeeCells_(att));   // Adults, Children, Attendees, Shirt sizes, Diet (shared with the portal's regAttendees_)
+  data.Diet = data.Diet || v.diet;
   if (existing) {
     writeRow_(sh, H, rowIndex, Object.assign({}, existing, data));
   } else {
@@ -392,7 +402,7 @@ function report_(p, cfg) {
   sh.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : ''));
   sh.getRange(sh.getLastRow(), H.col['Date sent'] + 1).setNumberFormat('@').setValue(data['Date sent']);
   recompute_();
-  return { ok: true, mine: mineData_(rowAt_(sheet_(TAB.reg), headers_(sheet_(TAB.reg)), found.index), cfg) };
+  return { ok: true, mine: mineData_(row, cfg) };
 }
 
 /** Saves a story, tribute, listing or photo. Runs inside the script lock, so retries line up one at a time. */
@@ -749,6 +759,31 @@ function balances_() {
  * columns to Payments and "Mail opt-out" to Registrations, creates the private photo folder if needed and
  * keeps it private, installs the triggers, syncs photo sharing with the Visible boxes, and asks Google for permissions.
  */
+/* Bump SETUP_VERSION whenever setup() learns something new (a tab, a column, a Config key, a trigger). A deployed Code.gs
+   whose version the Script Properties have not seen runs setup() by itself, once, on the first back office visit or the
+   next hourly mail run (ensureSetup_), so nobody has to remember "Run setup" after pasting or after an automatic deploy. */
+const SETUP_VERSION = '2026-12-03';
+
+/** Runs setup() once per SETUP_VERSION. Returns true when it ran. A failure is logged and retried after 10 minutes. */
+function ensureSetup_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('setupVersion') === SETUP_VERSION) return false;
+  const cache = CacheService.getScriptCache();
+  if (cache.get('setupfail')) return false;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return false;
+  try {
+    if (props.getProperty('setupVersion') === SETUP_VERSION) return false;
+    setup();
+    console.log('Setup ran by itself for version ' + SETUP_VERSION + '.');
+    return true;
+  } catch (err) {
+    cache.put('setupfail', '1', 600);
+    console.error('Automatic setup failed (run setup from the editor to see why): ' + (err && err.message));
+    return false;
+  } finally { lock.releaseLock(); }
+}
+
 function setup() {
   ensureTab_(TAB.mail, MAIL_HEADERS);
   sheet_(TAB.pay);                              // a clear "Missing tab" error beats creating a one-column Payments tab
@@ -761,6 +796,7 @@ function setup() {
   sendOnColumn_();
   moneyTabs_();
   ensureTab_(TAB.reviews, REVIEW_HEADERS);
+  adminTabs_();
   ensureConfigKeys_();
   const cfg = config_();
   const folder = photoFolder_(cfg);
@@ -768,6 +804,7 @@ function setup() {
   installTriggers_();
   syncPhotoSharing();
   recompute_();
+  PropertiesService.getScriptProperties().setProperty('setupVersion', SETUP_VERSION);
   let hasKey = false, hasClaude = false;
   try { hasKey = !!PropertiesService.getScriptProperties().getProperty('BREVO_API_KEY'); } catch (err) {}
   try { hasClaude = !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY'); } catch (err) {}
@@ -1326,8 +1363,17 @@ function mineData_(row, cfg) {
       due: row.Due === '' ? null : Number(row.Due), confirmed: Number(row.Confirmed) || 0, awaiting: Number(row.Awaiting) || 0,
       balance: row.Balance === '' ? null : Number(row.Balance), status: str_(row.Status) || 'Registered'
     },
-    payments: pays
+    payments: pays,
+    requests: familyRequests_(row['Household ID'])
   };
+}
+
+/** The household's own change requests (Source family), newest first, for My Registration: what they asked, where it stands, the reply. */
+function familyRequests_(id) {
+  if (!id || !SpreadsheetApp.getActive().getSheetByName(TAB.requests)) return [];
+  return rows_(TAB.requests).filter(r => r.ID && str_(r['Household ID']) === str_(id) && str_(r.Source) === 'family').map(r => ({
+    created: iso_(r.Created), request: str_(r.Request), status: str_(r.Status) || 'Open', reply: str_(r.Reply), replied: iso_(r.Replied)
+  })).reverse().slice(0, 20);
 }
 
 /**
@@ -1506,6 +1552,7 @@ function logMail_(msg, via) { appendMail_(mailRow_(msg, 'Sent', 1, '', new Date(
  * do not delete rows by hand while a drain is running.
  */
 function drainMailQueue(maxMs) {
+  ensureSetup_();                    // the hourly run also finishes setting up a newly deployed Code.gs
   const claim = locked_(claim_);
   if (claim.error === 'busy') { console.log('Mail queue: the sheet is busy; try again in a minute.'); return claim; }
   const res = send_(claim, maxMs);   // the trigger passes an event object here, which send_ ignores
@@ -1619,8 +1666,9 @@ function send_(claim, maxMs) {
  * error leaves 'sending…' and an "ERROR:" note so the next run retries. drainMailQueue() runs once at the end, with what
  * is left of the six-minute run, so the first batch leaves at once; otherwise the hourly drain sends.
  */
-function sendUpdates(onlyId) {
+function sendUpdates(onlyId, opts) {
   if (typeof onlyId !== 'string') onlyId = undefined;
+  const drainMs = opts && Number(opts.drainMs) > 0 ? Number(opts.drainMs) : 0;   // the portal's Send now: a short drain, so the page gets its answer
   const start = Date.now();
   const claim = locked_(() => claimUpdates_(onlyId));
   if (claim.error === 'busy') { console.log('Updates: the sheet is busy; try again in a minute.'); return claim; }
@@ -1658,7 +1706,7 @@ function sendUpdates(onlyId) {
   });
   if (out.queued) {
     const left = RUN_MS - (Date.now() - start);
-    if (left > 60000) { try { drainMailQueue(left - 30000); } catch (err) { console.warn('Updates: drain after queueing: ' + (err && err.message)); } }
+    if (left > 60000) { try { drainMailQueue(drainMs ? Math.min(drainMs, left - 30000) : left - 30000); } catch (err) { console.warn('Updates: drain after queueing: ' + (err && err.message)); } }
     else console.log('Updates: no time left in this run to send; the hourly drain will.');
   }
   console.log('Updates: ' + out.queued + ' queued' + (out.pending ? ', ' + out.pending + ' update(s) still in progress' : '') + '; Brevo allows about 300 a day, and the hourly drain carries the rest.');
@@ -2299,3 +2347,853 @@ function hash_(s) {
     .map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
 }
 function htmlEsc_(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+/* ---------------- admin portal ----------------
+   The committee's back office (admin/ on the site): sign in with a one-time code sent by email, then every routine job
+   (payments, households, committee emails, requests, money, settings) through buttons instead of cell edits. The Sheet is
+   still the database and keeps working exactly as before; the portal only calls the helpers above, so a receipt, a balance
+   or an update follows the same rules whichever way it was started.
+   Tabs: Admins (who may sign in, and at which Level), Audit (one row per change made in the portal), Requests (change
+   requests from the committee and from families). Sign-in: adminCode emails a 6-digit code (kept only as a hash in the
+   script cache for ADMIN_CODE_MINUTES, burned after ADMIN_CODE_TRIES wrong tries); adminLogin trades it for a session token
+   whose hash is a Script Property (adm:<hash>) for ADMIN_SESSION_DAYS. Every admin call checks the session and reads the
+   Admins row again, so unticking Active or changing Level takes effect on the next click. A Viewer can read everything and
+   change nothing. The session token rides only in the POST body and is never logged; nor is the code. */
+const ADMIN_HEADERS = ['Name', 'Email', 'Level', 'Active', 'Last login', 'Notes'];
+const AUDIT_HEADERS = ['When', 'Who', 'Level', 'Action', 'Target', 'Detail'];
+const REQUEST_HEADERS = ['ID', 'Created', 'Source', 'From', 'Household ID', 'Area', 'Request', 'Status', 'Assigned to', 'Reply', 'Replied', 'Updated'];
+const ADMIN_LEVELS = ['Admin', 'Viewer'];
+const REQUEST_AREAS = ['Website', 'Emails', 'Registration', 'Money', 'Other'];
+const REQUEST_STATUSES = ['Open', 'In progress', 'Done', 'Won’t do'];
+const ADMIN_CODE_MINUTES = 10;       // a sign-in code works this long, once
+const ADMIN_CODE_TRIES = 5;          // wrong tries before the code is thrown away
+const ADMIN_CODES_PER_HOUR = 5;      // codes one address may ask for in an hour (and at most one a minute)
+const ADMIN_SESSION_DAYS = 7;        // a sign-in lasts this long on a device
+const REQUESTS_PER_HOUR = 5;         // change requests one household may send in an hour
+const ADMIN_GENERIC = { ok: true, message: 'If that address is on the committee list, a sign-in code is on its way. It works for ' + ADMIN_CODE_MINUTES + ' minutes. Check your spam folder too.' };
+const GOOGLE_TOKENINFO = 'https://oauth2.googleapis.com/tokeninfo?id_token=';
+const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
+const GOOGLE_BAD = { ok: false, error: 'login', message: 'Google sign-in did not work. Try again, or use the email code.' };
+const ADMIN_BAD_CODE = { ok: false, error: 'login', message: 'That code is not right, or it has expired. Ask for a new one.' };
+/* Registrations columns the portal may change. Attendees have their own op (regAttendees) because they decide the fee. */
+const ADMIN_REG_FIELDS = ['First', 'Middle', 'Last', 'Preferred', 'Email', 'Phone', 'City', 'State', 'Branch', 'Parents', 'Grandparent', 'Spouse',
+  'Arrive', 'Depart', 'Lodging', 'Needs', 'Show on list', REG_OPTOUT];
+/* Config rows the portal may change. familyCode, siteUrl, mailFrom and photoFolderId stay Sheet-only: a slip there retires
+   every family link or stops all mail. */
+const ADMIN_CFG_KEYS = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant', 'deadline', 'firstPayment', 'secondPayment', 'roomBlock',
+  'zelle', 'cashapp', 'venmo', 'paypal', 'verifier', 'notifyCommittee', 'treasurerEmail', 'siteLive'];
+const ADMIN_CFG_FEES = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant'];
+const ADMIN_CFG_DATES = ['deadline', 'firstPayment', 'secondPayment'];
+const ADMIN_CFG_YESNO = ['notifyCommittee', 'siteLive'];
+const EMAIL_RE = /^[a-z0-9][a-z0-9._%+'-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/;
+
+/** Creates Admins, Audit and Requests (run by setup). An empty Admins tab gets the person running setup as the first Admin. */
+function adminTabs_() {
+  const had = !!SpreadsheetApp.getActive().getSheetByName(TAB.admins);
+  const sh = ensureTab_(TAB.admins, ADMIN_HEADERS);
+  if (!had) {
+    const c = headers_(sh).col.Active;
+    if (c !== undefined) sh.getRange(2, c + 1, 99, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+  }
+  dropdown_(sh, 'Level', ADMIN_LEVELS);
+  const H = headers_(sh);
+  if (!rowsIf_(TAB.admins).some(r => str_(r.Email).trim())) {
+    let me = '';
+    try { me = Session.getEffectiveUser().getEmail(); } catch (err) {}
+    if (me) writeRow_(sh, H, firstEmptyRow_(sh, H), { Name: me.split('@')[0], Email: me.toLowerCase(), Level: 'Admin', Active: true, Notes: 'Added by setup' });
+  }
+  ensureTab_(TAB.audit, AUDIT_HEADERS);
+  const req = ensureTab_(TAB.requests, REQUEST_HEADERS);
+  dropdown_(req, 'Status', REQUEST_STATUSES);
+  dropdown_(req, 'Area', REQUEST_AREAS);
+}
+
+/** The Active Admins row for this address: { index, name, email, level, admin }, or null. Level is Admin only when it says so. */
+function adminFind_(email) {
+  email = str_(email).trim().toLowerCase();
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.admins);
+  if (!email || !sh || sh.getLastRow() < 2) return null;
+  const H = headers_(sh), all = sh.getRange(2, 1, sh.getLastRow() - 1, H.names.length).getValues();
+  for (let i = 0; i < all.length; i++) {
+    const r = {}; H.names.forEach((n, j) => { if (n) r[n] = all[i][j]; });
+    if (str_(r.Email).trim().toLowerCase() !== email || !yes_(r.Active)) continue;
+    const level = nameKey_(r.Level) === 'admin' ? 'Admin' : 'Viewer';
+    return { index: i + 2, name: str_(r.Name).trim() || email.split('@')[0], email: email, level: level, admin: level === 'Admin' };
+  }
+  return null;
+}
+
+/** action adminCode: emails a sign-in code to an Active admin. Same answer for every address, rate-limited per address. */
+function adminCode_(p, cfg) {
+  const email = clean_(p.email, 120).toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, error: 'invalid', message: 'Type the email address the committee has for you.' };
+  const cache = CacheService.getScriptCache(), hourKey = 'admrate:' + email, n = Number(cache.get(hourKey)) || 0;
+  if (cache.get('admwait:' + email) || n >= ADMIN_CODES_PER_HOUR) return ADMIN_GENERIC;
+  cache.put('admwait:' + email, '1', 60);
+  cache.put(hourKey, String(n + 1), 3600);
+  const a = adminFind_(email);
+  if (!a) return ADMIN_GENERIC;
+  const code = ('00000' + (parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 10), 16) % 1000000)).slice(-6);
+  cache.put('admcode:' + email, JSON.stringify({ h: hash_(email + ':' + code), t: 0, x: Date.now() + ADMIN_CODE_MINUTES * 60000 }), ADMIN_CODE_MINUTES * 60);
+  const html = mailWrap_('<p>Hi ' + htmlEsc_(a.name) + ',</p><p>Your sign-in code for the reunion back office:</p>' +
+    codeBox_(['<b style="font-size:24px;letter-spacing:6px">' + code + '</b>']) +
+    '<p>It works once, for ' + ADMIN_CODE_MINUTES + ' minutes. If you did not ask for it, you can ignore this email: nobody can sign in without it.</p>', cfg);
+  try {
+    sendMail_({ to: email, toName: a.name, subject: 'Your sign-in code: Lewis Reunion back office', html: html, text: htmlToText_(html),
+      key: 'admin:' + Utilities.getUuid(), kind: 'admin', householdId: '' }, cfg);
+  } catch (err) { console.warn('admin code email failed'); }
+  return ADMIN_GENERIC;
+}
+
+/** action adminLogin (inside locked_, so wrong tries are counted one at a time): a right code gives a session token. */
+function adminLogin_(p, cfg) {
+  const email = clean_(p.email, 120).toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
+  const cache = CacheService.getScriptCache(), k = 'admcode:' + email, raw = cache.get(k);
+  if (!raw || code.length !== 6) return ADMIN_BAD_CODE;
+  let c = null;
+  try { c = JSON.parse(raw); } catch (err) { c = null; }
+  if (!c || c.x < Date.now()) { cache.remove(k); return ADMIN_BAD_CODE; }
+  if (c.h !== hash_(email + ':' + code)) {
+    c.t = (Number(c.t) || 0) + 1;
+    if (c.t >= ADMIN_CODE_TRIES) cache.remove(k);
+    else cache.put(k, JSON.stringify(c), Math.max(1, Math.round((c.x - Date.now()) / 1000)));
+    return ADMIN_BAD_CODE;
+  }
+  cache.remove(k);
+  const a = adminFind_(email);
+  if (!a) return ADMIN_BAD_CODE;
+  return adminIssue_(a, 'Signed in');
+}
+
+/** A new 7-day session for an admin who has just proved who they are (email code or Google). Stores only its hash. */
+function adminIssue_(a, how) {
+  const token = newToken_(), props = PropertiesService.getScriptProperties(), now = Date.now();
+  // Throw away sessions that have run out, so the Script Properties never fill up.
+  const all = props.getProperties();
+  Object.keys(all).forEach(key => {
+    if (key.indexOf('adm:') !== 0) return;
+    let s = null;
+    try { s = JSON.parse(all[key]); } catch (err) {}
+    if (!s || !(s.x > now)) props.deleteProperty(key);
+  });
+  props.setProperty('adm:' + hash_(token), JSON.stringify({ e: a.email, x: now + ADMIN_SESSION_DAYS * 864e5 }));
+  const sh = sheet_(TAB.admins), H = headers_(sh);
+  if (H.col['Last login'] !== undefined) sh.getRange(a.index, H.col['Last login'] + 1).setValue(new Date());
+  audit_(a, how, a.email, '');
+  return { ok: true, session: token, me: { name: a.name, email: a.email, level: a.level } };
+}
+
+/** The signed-in admin for a session token, or null when it is unknown, expired, or the Admins row is no longer Active. */
+function adminSession_(token) {
+  token = String(token || '');
+  if (!/^[a-f0-9]{32,64}$/.test(token)) return null;
+  const props = PropertiesService.getScriptProperties(), key = 'adm:' + hash_(token), raw = props.getProperty(key);
+  if (!raw) return null;
+  let s = null;
+  try { s = JSON.parse(raw); } catch (err) {}
+  if (!s || !(s.x > Date.now())) { props.deleteProperty(key); return null; }
+  const a = adminFind_(s.e);
+  if (a) a.key = key;
+  return a;
+}
+
+/** action adminLogout: forgets this session. */
+function adminLogout_(p) {
+  const token = String(p.session || '');
+  if (/^[a-f0-9]{32,64}$/.test(token)) PropertiesService.getScriptProperties().deleteProperty('adm:' + hash_(token));
+  return { ok: true };
+}
+
+/** The Config googleClientId when it looks like a Google OAuth Client ID, else ''. Public: the page needs it to show the button. */
+function googleClientId_(cfg) {
+  const id = str_(cfg.googleClientId).trim();
+  return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id) ? id : '';
+}
+
+/**
+ * action adminGoogle { credential } (inside locked_): "Sign in with Google". The credential is the ID token Google gave the
+ * page. Google's tokeninfo endpoint checks its signature; this checks it was made for our Client ID, by Google, for a
+ * verified address, and has not expired. Then the address must be an active Admins row, as with the email code. The
+ * address is shown back only to the person who proved they own it. Neither the token nor Google's answer is logged.
+ */
+function adminGoogle_(p, cfg) {
+  const cid = googleClientId_(cfg);
+  if (!cid) return { ok: false, error: 'google', message: 'Google sign-in is not set up yet. Use the email code.' };
+  const cred = String(p.credential || '');
+  if (cred.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(cred)) return GOOGLE_BAD;
+  let info = null;
+  try {
+    const res = UrlFetchApp.fetch(GOOGLE_TOKENINFO + encodeURIComponent(cred), { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return GOOGLE_BAD;
+    info = JSON.parse(res.getContentText());
+  } catch (err) { console.warn('Google sign-in check failed'); return GOOGLE_BAD; }
+  if (!info || info.aud !== cid || GOOGLE_ISSUERS.indexOf(info.iss) < 0 || String(info.email_verified) !== 'true' || !(Number(info.exp) * 1000 > Date.now())) return GOOGLE_BAD;
+  const email = String(info.email || '').toLowerCase();
+  const a = adminFind_(email);
+  if (!a) return { ok: false, error: 'login', message: 'The Google account ' + email + ' is not on the committee list. Ask an Admin to add it under Settings, or sign in with the email code.' };
+  return adminIssue_(a, 'Signed in with Google');
+}
+
+/** One Audit row: who did what to which row. Never holds a code, a token or a request body. */
+function audit_(me, action, target, detail) {
+  try {
+    const sh = ensureTab_(TAB.audit, AUDIT_HEADERS), H = headers_(sh);
+    const data = { When: new Date(), Who: me ? me.name + ' <' + me.email + '>' : '', Level: me ? me.level : '', Action: action, Target: str_(target).slice(0, 200), Detail: str_(detail).slice(0, 1000) };
+    sh.appendRow(H.names.map(n => cell_(data[n] !== undefined ? data[n] : '')));
+  } catch (err) { console.warn('audit failed: ' + (err && err.message)); }
+}
+
+/* Every portal action. write: changes something (refused for a Viewer, and audited). lock: runs inside locked_. Actions that
+   start their own lock (sendUpdates, drainMailQueue) or wait on the network (the AI draft) run outside it. */
+const ADMIN_OPS = {
+  load: { fn: (p, cfg, me) => adminLoad_(cfg, me) },
+  updPreview: { fn: (p, cfg, me) => updPreview_(p, cfg, me) },
+  paySet: { write: true, lock: true, fn: (p, cfg, me) => paySet_(p, cfg, me) },
+  payAdd: { write: true, lock: true, fn: (p, cfg, me) => payAdd_(p, cfg, me) },
+  regEdit: { write: true, lock: true, fn: (p, cfg, me) => regEdit_(p, cfg, me) },
+  regAttendees: { write: true, lock: true, fn: (p, cfg, me) => regAttendees_(p, cfg, me) },
+  regResend: { write: true, lock: true, fn: (p, cfg, me) => regResend_(p, cfg, me) },
+  updSave: { write: true, lock: true, fn: (p, cfg, me) => updSave_(p, cfg, me) },
+  updApprove: { write: true, lock: true, fn: (p, cfg, me) => updApprove_(p, cfg, me) },
+  updDiscard: { write: true, lock: true, fn: (p, cfg, me) => updDiscard_(p, cfg, me) },
+  updSendNow: { write: true, fn: (p, cfg, me) => updSendNow_(p, cfg, me) },
+  updTestMe: { write: true, fn: (p, cfg, me) => updTestMe_(p, cfg, me) },
+  updDraftAI: { write: true, fn: (p, cfg, me) => updDraftAI_(p, cfg, me) },
+  tplSave: { write: true, lock: true, fn: (p, cfg, me) => tplSave_(p, cfg, me) },
+  mailRetry: { write: true, lock: true, fn: (p, cfg, me) => mailRetry_(p, cfg, me) },
+  mailDrain: { write: true, fn: (p, cfg, me) => mailDrain_(p, cfg, me) },
+  contactSave: { write: true, lock: true, fn: (p, cfg, me) => contactSave_(p, cfg, me) },
+  reqAdd: { write: true, lock: true, fn: (p, cfg, me) => reqAdd_(p, cfg, me) },
+  reqSet: { write: true, lock: true, fn: (p, cfg, me) => reqSet_(p, cfg, me) },
+  expSave: { write: true, lock: true, fn: (p, cfg, me) => moneySave_(TAB.exp, p, cfg, me) },
+  xferSave: { write: true, lock: true, fn: (p, cfg, me) => moneySave_(TAB.xfer, p, cfg, me) },
+  holderSave: { write: true, lock: true, fn: (p, cfg, me) => moneySave_(TAB.holders, p, cfg, me) },
+  budgetSet: { write: true, lock: true, fn: (p, cfg, me) => budgetSet_(p, cfg, me) },
+  cfgSet: { write: true, lock: true, fn: (p, cfg, me) => cfgSet_(p, cfg, me) },
+  entryVisible: { write: true, lock: true, fn: (p, cfg, me) => entryVisible_(p, cfg, me) },
+  adminSave: { write: true, lock: true, fn: (p, cfg, me) => adminSave_(p, cfg, me) }
+};
+
+/** action admin: { session, op, ... }. Checks the session and the Level, then runs the op. */
+function adminHandle_(p, cfg) {
+  const me = adminSession_(p.session);
+  if (!me) return { ok: false, error: 'session', message: 'Please sign in again.' };
+  const op = Object.prototype.hasOwnProperty.call(ADMIN_OPS, p.op) ? ADMIN_OPS[p.op] : null;
+  if (!op) return { ok: false, error: 'unknown_op', message: 'This page is out of date. Please reload it.' };
+  if (op.write && !me.admin) return { ok: false, error: 'level', message: 'Your access is view only. Ask an Admin to make this change.' };
+  return op.lock ? locked_(() => op.fn(p, cfg, me)) : op.fn(p, cfg, me);
+}
+
+/* ---------- reading ---------- */
+
+/** A cell as JSON: a date with no time of day becomes yyyy-mm-dd, any other date an ISO time, text loses its guard apostrophe. */
+function plain_(v) {
+  if (v instanceof Date) {
+    if (isNaN(v)) return '';
+    const tz = Session.getScriptTimeZone() || 'America/Los_Angeles';
+    return Utilities.formatDate(v, tz, 'HH:mm:ss') === '00:00:00' ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v.toISOString();
+  }
+  return typeof v === 'string' ? v.replace(/^'/, '') : v;
+}
+/** A tab's rows as plain objects with _row (the sheet row number), leaving out the columns in skip. [] when the tab is missing. */
+function plainRows_(name, skip) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const all = sh.getDataRange().getValues(), head = all[0].map(String);
+  return all.slice(1).map((r, i) => {
+    const o = { _row: i + 2 };
+    head.forEach((h, j) => { if (h && (!skip || skip.indexOf(h) < 0)) o[h] = plain_(r[j]); });
+    return o;
+  });
+}
+/** The last n MailQueue rows without the Html and Text columns (they can be large), newest first, and the count per Status. */
+function mailLog_(n) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.mail), out = { rows: [], counts: {} };
+  if (!sh || sh.getLastRow() < 2) return out;
+  const H = headers_(sh), last = sh.getLastRow(), first = Math.max(2, last - n + 1);
+  if (H.col.Status !== undefined) sh.getRange(2, H.col.Status + 1, last - 1, 1).getValues().forEach(r => {
+    const s = str_(r[0]).trim() || 'Blank'; out.counts[s] = (out.counts[s] || 0) + 1;
+  });
+  const cols = MAIL_HEADERS.filter(h => h !== 'Html' && h !== 'Text' && H.col[h] !== undefined);
+  const vals = {};
+  cols.forEach(h => { vals[h] = sh.getRange(first, H.col[h] + 1, last - first + 1, 1).getValues(); });
+  for (let i = last - first; i >= 0; i--) {
+    const o = { _row: first + i };
+    cols.forEach(h => { o[h] = plain_(vals[h][i][0]); });
+    out.rows.push(o);
+  }
+  return out;
+}
+
+/** op load: everything the portal shows, in one round trip. The registration token hash never leaves the Sheet. */
+function adminLoad_(cfg, me) {
+  const regs = plainRows_(TAB.reg, ['Token hash']).filter(r => str_(r['Household ID']).trim());
+  const auditRows = plainRows_(TAB.audit);
+  const ents = plainRows_(TAB.ent, ['Token hash']).filter(r => str_(r['Entry ID']).trim());
+  const cfgOut = {};
+  ADMIN_CFG_KEYS.concat(['email', 'siteUrl', 'mailFrom', 'mailFromName']).forEach(k => { cfgOut[k] = plain_(cfg[k] === undefined ? '' : cfg[k]); });
+  const branches = [];
+  regs.forEach(r => { const b = str_(r.Branch).trim(); if (b && branches.indexOf(b) < 0) branches.push(b); });
+  let hasAI = false;
+  try { hasAI = !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY'); } catch (err) {}
+  return {
+    ok: true, me: { name: me.name, email: me.email, level: me.level }, now: new Date().toISOString(),
+    regs: regs, pays: plainRows_(TAB.pay), updates: plainRows_(TAB.updates).filter(u => str_(u.ID).trim() || str_(u.Subject).trim() || str_(u.Draft).trim() || str_(u.Notes).trim()),
+    templates: plainRows_(TAB.tpl).filter(t => str_(t.Name).trim()), contacts: plainRows_(TAB.contacts).filter(c => str_(c.Email).trim() || str_(c.First).trim() || str_(c.Last).trim()),
+    requests: plainRows_(TAB.requests).filter(r => str_(r.Request).trim()),
+    holders: plainRows_(TAB.holders).filter(h => str_(h.Name).trim()), expenses: plainRows_(TAB.exp).filter(x => str_(x.What).trim() || num_(x.Amount) !== null),
+    transfers: plainRows_(TAB.xfer).filter(x => num_(x.Amount) !== null), budget: plainRows_(TAB.budget).filter(b => str_(b.Category).trim()),
+    entries: ents.slice(-300).reverse(), mail: mailLog_(200), audit: auditRows.slice(-60).reverse(),
+    admins: me.admin ? plainRows_(TAB.admins).filter(a => str_(a.Email).trim()) : [],
+    money: JSON.parse(JSON.stringify(moneyData_(cfg), (k, v) => k === 'Token hash' ? undefined : v)),
+    cfg: cfgOut, familyLink: me.admin ? familyLink_(cfg) : '', hasAI: hasAI,
+    lists: {
+      audiences: UPDATE_AUDIENCES.filter(a => a !== 'test').concat(['test']), branches: branches, mergeFields: Object.keys(MERGE_FIELDS), householdFields: HOUSEHOLD_FIELDS,
+      payMethods: PAY_METHODS, payStatuses: PAY_STATUSES, expenseStatuses: EXPENSE_STATUSES, requestAreas: REQUEST_AREAS, requestStatuses: REQUEST_STATUSES,
+      levels: ADMIN_LEVELS, cfgKeys: ADMIN_CFG_KEYS, regFields: ADMIN_REG_FIELDS, notes: CONFIG_NOTES,
+      bands: FEE_BANDS.map(b => ({ key: b.key, label: b.label, short: b.short, min: b.min, fee: num_(cfg[b.cfg]) })), days: DAY_LABELS,
+      tplReserved: [TPL_REG_THANKS, TPL_REG_NEXT]
+    }
+  };
+}
+
+/* ---------- finding rows ---------- */
+
+/** The sheet row for an op: by its ID when the client has one, else by the row number it loaded, but only when that row still
+    has no ID and still matches what the client saw (match: { header: value }), so a row that moved is never changed by mistake. */
+function adminRow_(sh, H, idHeader, id, row, match) {
+  const last = sh.getLastRow();
+  id = str_(id).trim();
+  if (id && H.col[idHeader] !== undefined) {
+    if (last < 2) return -1;
+    const vals = sh.getRange(2, H.col[idHeader] + 1, last - 1, 1).getValues();
+    for (let i = 0; i < vals.length; i++) if (str_(vals[i][0]).trim() === id) return i + 2;
+    return -1;
+  }
+  row = Number(row);
+  if (!(row >= 2 && row <= last)) return -1;
+  const r = rowAt_(sh, H, row);
+  if (H.col[idHeader] !== undefined && str_(r[idHeader]).trim()) return -1;
+  const m = match && typeof match === 'object' ? match : {};
+  const keys = Object.keys(m).filter(k => H.col[k] !== undefined);
+  if (!keys.length) return -1;
+  return keys.every(k => String(plain_(r[k])).trim() === String(m[k] == null ? '' : m[k]).trim()) ? row : -1;
+}
+const MOVED = { ok: false, error: 'moved', message: 'That row has changed in the Sheet since this page loaded. Press Reload and try again.' };
+
+/** The Registrations row index for a Household ID (exact, then the loose match used on Payments), or -1. */
+function regIndex_(sh, H, id) {
+  const last = sh.getLastRow(), want = str_(id).trim();
+  if (!want || last < 2) return -1;
+  const vals = sh.getRange(2, H.col['Household ID'] + 1, last - 1, 1).getValues();
+  for (let i = 0; i < vals.length; i++) if (str_(vals[i][0]).trim() === want) return i + 2;
+  for (let i = 0; i < vals.length; i++) if (idKey_(vals[i][0]) && idKey_(vals[i][0]) === idKey_(want)) return i + 2;
+  return -1;
+}
+function regOut_(sh, H, index) { const r = rowAt_(sh, H, index), o = { _row: index }; Object.keys(r).forEach(k => { if (k !== 'Token hash') o[k] = plain_(r[k]); }); return o; }
+function rowOut_(sh, H, index) { const r = rowAt_(sh, H, index), o = { _row: index }; Object.keys(r).forEach(k => { o[k] = plain_(r[k]); }); return o; }
+function isoDay_(v) { const s = clean_(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T12:00:00')) ? s : null; }
+
+/* ---------- payments ---------- */
+
+/** op paySet { paymentId | row + match, status, email }: sets the Status the way a committee edit would, then sends the receipt
+    (script writes do not fire onPaymentsEdit). email false records the status without emailing the household. */
+function paySet_(p, cfg, me) {
+  const st = String(p.status || '');
+  if (PAY_STATUSES.indexOf(st) < 0) return { ok: false, error: 'invalid', message: 'Unknown status.' };
+  ensureTab_(TAB.pay, ['Payment ID', 'Receipt sent', PAY_RECEIVED_BY, 'Confirmed on', 'Confirmed by']);
+  const sh = sheet_(TAB.pay), H = headers_(sh), r = adminRow_(sh, H, 'Payment ID', p.paymentId, p.row, p.match);
+  if (r < 0) return MOVED;
+  const before = rowAt_(sh, H, r), was = str_(before.Status).trim() || 'Reported';
+  if (was === st) return { ok: true, payment: rowOut_(sh, H, r), message: 'It was already ' + st + '.' };
+  sh.getRange(r, H.col.Status + 1).setValue(st);
+  if (st !== 'Reported') {
+    sh.getRange(r, H.col['Confirmed on'] + 1).setValue(new Date());
+    sh.getRange(r, H.col['Confirmed by'] + 1).setValue(cell_(me.name));
+  }
+  if (!str_(before['Payment ID']).trim()) sh.getRange(r, H.col['Payment ID'] + 1).setValue('P-' + Utilities.getUuid().slice(0, 8).toUpperCase());
+  fillPayments_(sh, r, r);
+  let note = '';
+  if (st === 'Reported') recompute_();
+  else if (p.email === false) {
+    sh.getRange(r, H.col['Receipt sent'] + 1).setValue(st + ' · ' + new Date().toISOString() + ' · not emailed (portal)');
+    recompute_(); note = 'No email was sent.';
+  } else {
+    paymentReceipts_(sh, r, r);
+    const sent = str_(rowAt_(sh, H, r)['Receipt sent']);
+    note = sent.indexOf(st) === 0 ? 'The household was emailed.' : 'No email went out: check that the payment has a Household ID with an email.';
+  }
+  const after = rowAt_(sh, H, r);
+  audit_(me, 'Payment ' + st, str_(after['Payment ID']), payWho_(after) + ', ' + money_(after.Amount) + ' (was ' + was + '). ' + note);
+  return { ok: true, payment: rowOut_(sh, H, r), message: note };
+}
+
+/** op payAdd: a payment the committee received by hand (cash, a check, a transfer nobody reported). */
+function payAdd_(p, cfg, me) {
+  const f = p.payment || {}, amount = Math.round(Number(f.amount) * 100) / 100, st = PAY_STATUSES.indexOf(f.status) >= 0 ? f.status : 'Confirmed';
+  if (!(amount > 0 && amount < 100000)) return { ok: false, error: 'invalid', message: 'Enter the amount.' };
+  const rs = sheet_(TAB.reg), RH = headers_(rs), ri = regIndex_(rs, RH, f.householdId);
+  if (ri < 0) return { ok: false, error: 'invalid', message: 'Pick the household this payment is from.' };
+  const reg = rowAt_(rs, RH, ri), date = f.date ? isoDay_(f.date) : '';
+  if (date === null) return { ok: false, error: 'invalid', message: 'The date should look like 2026-12-15.' };
+  ensureTab_(TAB.pay, ['Payment ID', 'Receipt sent', PAY_RECEIVED_BY]);
+  const sh = sheet_(TAB.pay), H = headers_(sh), now = new Date();
+  const data = {
+    'Payment ID': 'P-' + Utilities.getUuid().slice(0, 8).toUpperCase(), 'Household ID': str_(reg['Household ID']),
+    'Household': clean_(str_(reg.Preferred || reg.First) + ' ' + str_(reg.Last), 130), 'Reported': now, 'Amount': amount,
+    'Method': clean_(f.method, 40), 'Date sent': date, 'Reference': clean_(f.ref, 80), 'Note': clean_((f.note ? f.note + ' · ' : '') + 'Recorded by ' + me.name, 300), 'Status': st
+  };
+  data[PAY_RECEIVED_BY] = clean_(f.receivedBy, 80) || holderFor_(data.Method, rowsIf_(TAB.holders));
+  if (st !== 'Reported') { data['Confirmed on'] = now; data['Confirmed by'] = clean_(me.name, 80); }
+  if (st !== 'Reported' && f.email === false) data['Receipt sent'] = st + ' · ' + now.toISOString() + ' · not emailed (portal)';
+  sh.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : ''));
+  const r = sh.getLastRow();
+  sh.getRange(r, H.col['Date sent'] + 1).setNumberFormat('@').setValue(date);
+  if (st !== 'Reported' && f.email !== false) paymentReceipts_(sh, r, r); else recompute_();
+  audit_(me, 'Payment recorded', data['Payment ID'], data.Household + ', ' + money_(amount) + ' ' + data.Method + ', ' + st + (f.email === false ? ', not emailed' : ''));
+  return { ok: true, payment: rowOut_(sh, H, r), reg: regOut_(rs, RH, ri) };
+}
+
+/* ---------- households ---------- */
+
+/** Attendees as register_ keeps them: [{ name, band, age, shirt, diet }], at most 30, nameless ones dropped. */
+function attendees_(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 30).map(a => ({
+    name: clean_(a.name, 80), band: bandOf_(a.ageBand || a.band, clean_(a.age, 10)), age: clean_(a.age, 10), shirt: clean_(a.shirt, 12),
+    diet: /^none$/i.test(clean_(a.diet, 40)) ? '' : clean_(a.diet, 40)
+  })).filter(a => a.name);
+}
+/** The Registrations cells that follow from the attendees. */
+function attendeeCells_(att) {
+  return {
+    'Adults': att.filter(a => adultBand_(a.band)).length, 'Children': att.filter(a => !adultBand_(a.band)).length,
+    'Attendees': att.map(a => [a.name, bandShort_(a.band), a.age, a.shirt, a.diet].join(' · ')).join('\n'),
+    'Shirt sizes': shirtSummary_(att), 'Diet': dietSummary_(att)
+  };
+}
+
+/** op regEdit { householdId, fields }: changes the ADMIN_REG_FIELDS columns given, and Days when fields.days is a list of day keys. */
+function regEdit_(p, cfg, me) {
+  const sh = sheet_(TAB.reg), H = headers_(sh), r = regIndex_(sh, H, p.householdId);
+  if (r < 0) return MOVED;
+  const f = p.fields || {}, cur = rowAt_(sh, H, r), set = {}, changed = [];
+  for (const k of Object.keys(f)) {
+    if (k === 'days') continue;
+    if (ADMIN_REG_FIELDS.indexOf(k) < 0 || H.col[k] === undefined) continue;
+    let v = clean_(f[k], k === 'Needs' ? 1000 : 200);
+    if (k === 'Email') {
+      v = v.toLowerCase();
+      if (!EMAIL_RE.test(v)) return { ok: false, error: 'invalid', message: 'That email address does not look right.' };
+      const dupe = rows_(TAB.reg).some((x, i) => i + 2 !== r && str_(x.Email).trim().toLowerCase() === v);
+      if (dupe) return { ok: false, error: 'invalid', message: 'Another household already uses that email. Each household needs its own.' };
+    }
+    if ((k === 'First' || k === 'Last') && !v) return { ok: false, error: 'invalid', message: 'First and last name cannot be blank.' };
+    if (k === 'Arrive' || k === 'Depart') { if (v && !isoDay_(v)) return { ok: false, error: 'invalid', message: k + ' should look like 2027-07-02.' }; }
+    if (k === 'Show on list') v = yes_(v) ? 'Yes' : 'No';
+    if (k === REG_OPTOUT) v = yes_(v) ? 'Yes' : '';
+    if (String(plain_(cur[k])).trim() !== String(v).replace(/^'/, '').trim()) { set[k] = v; changed.push(k); }
+  }
+  if (Array.isArray(f.days)) {
+    const days = f.days.filter(d => DAY_LABELS[d]);
+    if (!days.length) return { ok: false, error: 'invalid', message: 'Pick at least one day.' };
+    const v = days.map(d => DAY_LABELS[d]).join(', ');
+    if (H.col.Days !== undefined && str_(cur.Days) !== v) { set.Days = v; changed.push('Days'); }
+  }
+  if (!changed.length) return { ok: true, reg: regOut_(sh, H, r), message: 'Nothing changed.' };
+  Object.keys(set).forEach(k => {
+    const c = sh.getRange(r, H.col[k] + 1);
+    if (k === 'Arrive' || k === 'Depart') c.setNumberFormat('@');
+    c.setValue(set[k]);
+  });
+  if ((set.Arrive !== undefined || set.Depart !== undefined) && H.col.Nights !== undefined) {
+    const a = set.Arrive !== undefined ? set.Arrive : iso_(cur.Arrive), d = set.Depart !== undefined ? set.Depart : iso_(cur.Depart);
+    sh.getRange(r, H.col.Nights + 1).setValue(nights_(a, d));
+  }
+  if (H.col.Updated !== undefined) sh.getRange(r, H.col.Updated + 1).setValue(new Date());
+  recompute_();
+  audit_(me, 'Household changed', str_(cur['Household ID']), changed.join(', '));
+  return { ok: true, reg: regOut_(sh, H, r) };
+}
+
+/** op regAttendees { householdId, attendees }: who is coming. Rewrites the same cells register_ does, then the balances. */
+function regAttendees_(p, cfg, me) {
+  const sh = sheet_(TAB.reg), H = headers_(sh), r = regIndex_(sh, H, p.householdId);
+  if (r < 0) return MOVED;
+  const att = attendees_(p.attendees);
+  if (!att.length) return { ok: false, error: 'invalid', message: 'A household needs at least one person attending.' };
+  const cells = attendeeCells_(att);
+  Object.keys(cells).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(cell_(cells[k])); });
+  if (H.col.Updated !== undefined) sh.getRange(r, H.col.Updated + 1).setValue(new Date());
+  recompute_();
+  const out = regOut_(sh, H, r);
+  audit_(me, 'Attendees changed', str_(out['Household ID']), att.length + (att.length === 1 ? ' person' : ' people') + (out.Due !== '' ? ', due ' + money_(out.Due) : ''));
+  return { ok: true, reg: out };
+}
+
+/** op regResend { householdId }: a fresh private link by email (older links stop working), or the plain receipt before launch. */
+function regResend_(p, cfg, me) {
+  const sh = sheet_(TAB.reg), H = headers_(sh), r = regIndex_(sh, H, p.householdId);
+  if (r < 0) return MOVED;
+  const row = rowAt_(sh, H, r);
+  if (!str_(row.Email).trim()) return { ok: false, error: 'invalid', message: 'This household has no email address.' };
+  const res = sendLink_(row, cfg, true), live = yes_(cfg.siteLive);
+  audit_(me, live ? 'Sent a new private link' : 'Sent the registration email again', str_(row['Household ID']), res.ok ? 'via ' + res.via : res.error);
+  return { ok: res.ok, via: res.via, message: res.ok ? (live ? 'A new private link is on its way. Older links no longer work.' : 'The registration email is on its way.') : 'Not sent: ' + res.error };
+}
+
+/* ---------- committee emails ---------- */
+
+/** An update built from what the portal sends (the editor's current words), with its template applied. */
+function updFrom_(p) {
+  const u = p.update || {};
+  return withTemplate_({ ID: str_(u.ID).trim() || 'PREVIEW', Subject: clean_(u.Subject, 300), Draft: clean_(u.Draft, 20000), Template: clean_(u.Template, 120), Audience: clean_(u.Audience, 120) }, rowsIf_(TAB.tpl));
+}
+/** What would stop this update, as plain sentences ([] when it is ready). */
+function updProblems_(upd, aud) {
+  const out = [], bad = unknownFields_(upd.Subject, upd.Draft), hh = aud && aud.contacts ? householdFields_(upd.Subject, upd.Draft) : [];
+  if (upd.missingTemplate) out.push('There is no template named "' + str_(upd.Template).trim() + '".');
+  if (!str_(upd.Draft).trim()) out.push('The email has no words yet.');
+  if (bad.length) out.push(unknownText_(bad) + '.');
+  if (hh.length) out.push(hh.join(', ') + ' only work for registered households, and this audience includes the Contacts tab.');
+  if (!str_(upd.Audience).trim()) out.push('Choose who gets it.');
+  else if (aud && !aud.rows.length) out.push(aud.known ? (aud.why || 'Nobody matches this audience yet.') : 'Nobody matches the audience "' + str_(upd.Audience).trim() + '".');
+  return out;
+}
+
+/** op updPreview { update }: the email as the made-up sample household gets it, how many it would reach, and what stops it. */
+function updPreview_(p, cfg, me) {
+  const upd = updFrom_(p), aud = str_(upd.Audience).trim() ? audience_(upd.Audience, rowsIf_(TAB.reg), cfg, rowsIf_(TAB.contacts)) : null;
+  const problems = updProblems_(upd, aud);
+  let msg = null;
+  if (str_(upd.Draft).trim()) msg = updateEmail_(sampleRow_(cfg, me.email), upd, cfg);
+  return { ok: true, subject: msg ? msg.subject : '', html: msg ? msg.html : '', count: aud ? aud.rows.length : 0, skipped: aud ? aud.skipped : 0, problems: problems };
+}
+
+/** op updSave { update: { ID?, _row?, match?, Subject, Notes, Draft, Audience, Template, Send on } }: a new row, or changes to
+    one that has not been sent. Any change takes the Approved tick off, so what goes out is always what was approved last. */
+function updSave_(p, cfg, me) {
+  const u = p.update || {}, sh = updatesSheet_();
+  ensureTab_(TAB.updates, ['Template', UPDATE_SEND_ON]);
+  const H2 = headers_(sh);
+  const data = { Subject: clean_(u.Subject, 300), Notes: clean_(u.Notes, 4000), Draft: clean_(u.Draft, 20000), Audience: clean_(u.Audience, 120).toLowerCase(), Template: clean_(u.Template, 120) };
+  const sendOn = u['Send on'] ? isoDay_(u['Send on']) : '';
+  if (sendOn === null) return { ok: false, error: 'invalid', message: 'The Send on date should look like 2026-12-15.' };
+  data[UPDATE_SEND_ON] = sendOn;
+  if (!data.Subject && !data.Draft && !data.Notes && !data.Template) return { ok: false, error: 'invalid', message: 'Add a subject or some words first.' };
+  let r;
+  if (str_(u.ID).trim() || u._row) {
+    r = adminRow_(sh, H2, 'ID', u.ID, u._row, u.match);
+    if (r < 0) return MOVED;
+    const cur = rowAt_(sh, H2, r);
+    if (str_(cur['Sent at']).trim()) return { ok: false, error: 'sent', message: 'This one has been sent (or is sending), so it cannot change. Make a new one.' };
+    if (!str_(cur.ID).trim()) data.ID = 'U-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+  } else {
+    r = firstEmptyRow_(sh, H2);
+    data.ID = 'U-' + Utilities.getUuid().slice(0, 8).toUpperCase(); data.Created = new Date();
+  }
+  data.Approved = false; data.Failed = '';
+  Object.keys(data).forEach(k => { if (H2.col[k] !== undefined) sh.getRange(r, H2.col[k] + 1).setValue(data[k]); });
+  const out = rowOut_(sh, H2, r);
+  audit_(me, data.Created ? 'Email drafted' : 'Email changed', str_(out.ID), str_(out.Subject));
+  return { ok: true, update: out };
+}
+
+/** op updApprove { ID, approved }: ticks or unticks Approved on an unsent row. Approving checks it first, as sendUpdates would. */
+function updApprove_(p, cfg, me) {
+  const sh = updatesSheet_(), H = headers_(sh), r = adminRow_(sh, H, 'ID', p.ID, 0, null);
+  if (r < 0) return MOVED;
+  const cur = rowAt_(sh, H, r);
+  if (str_(cur['Sent at']).trim()) return { ok: false, error: 'sent', message: 'This one has been sent (or is sending).' };
+  if (p.approved) {
+    const upd = withTemplate_(cur, rowsIf_(TAB.tpl)), aud = audience_(upd.Audience, rowsIf_(TAB.reg), cfg, rowsIf_(TAB.contacts)), problems = updProblems_(upd, aud);
+    if (problems.length) return { ok: false, error: 'invalid', message: problems.join(' ') };
+  }
+  sh.getRange(r, H.col.Approved + 1).setValue(!!p.approved);
+  const out = rowOut_(sh, H, r), wait = p.approved ? sendOnWait_(cur[UPDATE_SEND_ON], Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Los_Angeles', 'yyyy-MM-dd')) : '';
+  audit_(me, p.approved ? 'Email approved' : 'Email unapproved', str_(out.ID), str_(out.Subject) + ' → ' + str_(out.Audience));
+  return { ok: true, update: out, message: p.approved ? (wait ? wait.replace(/^Scheduled: /, 'Approved. It ') + '.' : 'Approved. It goes out at the next 9 am run, or press Send now.') : 'Approval taken off.' };
+}
+
+/** op updDiscard { ID | _row + match }: clears an unsent, unapproved draft so its row can be used again. */
+function updDiscard_(p, cfg, me) {
+  const sh = updatesSheet_(), H = headers_(sh), r = adminRow_(sh, H, 'ID', p.ID, p._row, p.match);
+  if (r < 0) return MOVED;
+  const cur = rowAt_(sh, H, r);
+  if (str_(cur['Sent at']).trim() || yes_(cur.Approved)) return { ok: false, error: 'invalid', message: 'Only a draft that is not approved or sent can be thrown away.' };
+  ['ID', 'Created', 'Subject', 'Notes', 'Draft', 'Audience', 'Failed', 'Template', UPDATE_SEND_ON].forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(''); });
+  audit_(me, 'Email draft thrown away', str_(cur.ID), str_(cur.Subject));
+  return { ok: true };
+}
+
+/** op updSendNow { ID }: sends one approved row now (sendUpdates for that ID), then gives the mail queue up to 45 seconds. */
+function updSendNow_(p, cfg, me) {
+  const sh = updatesSheet_(), H = headers_(sh), id = str_(p.ID).trim(), r = adminRow_(sh, H, 'ID', id, 0, null);
+  if (!id || r < 0) return MOVED;
+  const cur = rowAt_(sh, H, r);
+  if (!yes_(cur.Approved)) return { ok: false, error: 'invalid', message: 'Approve it first.' };
+  if (str_(cur['Sent at']).trim() && str_(cur['Sent at']).trim().toLowerCase() !== UPDATE_SENDING) return { ok: false, error: 'sent', message: 'This one has already been sent.' };
+  const res = sendUpdates(id, { drainMs: 45000 });
+  if (res && res.error === 'busy') return res;
+  const out = rowOut_(sh, H, r);
+  audit_(me, 'Email sent now', id, str_(out.Subject) + ': ' + (out.Sent || 0) + ' queued' + (out.Failed ? ', ' + str_(out.Failed) : ''));
+  return { ok: true, update: out, message: res && res.waiting ? 'It has a Send on date in the future, so it waits for that day.' :
+    (out.Failed ? str_(out.Failed) : (out.Sent || 0) + ' emails queued. The first ones go out now; the hourly mail run sends the rest.') };
+}
+
+/** op updTestMe { update }: the email, filled in for the sample household, to the signed-in admin only. */
+function updTestMe_(p, cfg, me) {
+  const upd = updFrom_(p), bad = unknownFields_(upd.Subject, upd.Draft);
+  if (upd.missingTemplate || !str_(upd.Draft).trim() || bad.length) return { ok: false, error: 'invalid', message: updProblems_(upd, null).filter(x => !/Choose who/.test(x)).join(' ') };
+  const msg = updateEmail_(sampleRow_(cfg, me.email), upd, cfg);
+  msg.to = me.email; msg.subject = '[Draft] ' + msg.subject; msg.key = 'draft:' + Utilities.getUuid(); msg.kind = 'test'; msg.householdId = 'DRAFT';
+  const res = sendMail_(msg, cfg);
+  audit_(me, 'Test email to self', str_(upd.ID), str_(upd.Subject));
+  return { ok: res.ok, message: res.ok ? 'Sent to ' + me.email + ', filled in for the made-up Cousin Lewis household.' : 'Not sent: ' + res.error };
+}
+
+/** op updDraftAI { update: { Subject, Notes } }: Claude's draft of the email from the notes. Returned, not saved: the person reads it first. */
+function updDraftAI_(p, cfg, me) {
+  const u = p.update || {}, notes = clean_(u.Notes, 4000);
+  if (!notes) return { ok: false, error: 'invalid', message: 'Write a few notes first: what the email should say.' };
+  let key = '';
+  try { key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') || ''; } catch (err) {}
+  if (!key) return { ok: false, error: 'config', message: 'The AI draft needs ANTHROPIC_API_KEY in the Apps Script Script Properties. Writing by hand works without it.' };
+  const text = clean_(claudeDraft_(key, updatePrompt_(), updateContext_({ Subject: clean_(u.Subject, 300), Notes: notes }, cfg)), 20000);
+  const ok = !/^ERROR:/.test(text);
+  audit_(me, 'AI draft', str_(u.ID), ok ? text.length + ' characters' : text.slice(0, 200));
+  return ok ? { ok: true, draft: text } : { ok: false, error: 'ai', message: text };
+}
+
+/** op tplSave { template: { _row?, match?, Name, Subject, Body, Notes } }: a new template, or changes to one. */
+function tplSave_(p, cfg, me) {
+  const t = p.template || {}, s = ensureTab_(TAB.tpl, TEMPLATE_HEADERS), H = headers_(s);
+  const data = { Name: clean_(t.Name, 120), Subject: clean_(t.Subject, 300), Body: clean_(t.Body, 20000), Notes: clean_(t.Notes, 1000) };
+  if (!data.Name) return { ok: false, error: 'invalid', message: 'Give the template a name.' };
+  const bad = unknownFields_(data.Subject, data.Body);
+  if (bad.length) return { ok: false, error: 'invalid', message: unknownText_(bad) + '.' };
+  const clash = rows_(TAB.tpl).map((x, i) => ({ x: x, row: i + 2 })).find(o => nameKey_(o.x.Name) === nameKey_(data.Name) && o.row !== Number(t._row));
+  if (clash) return { ok: false, error: 'invalid', message: 'There is already a template with that name.' };
+  let r;
+  if (t._row) { r = adminRow_(s, H, '__none__', '', t._row, t.match); if (r < 0) return MOVED; }
+  else { s.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : '')); r = s.getLastRow(); }
+  Object.keys(data).forEach(k => { if (H.col[k] !== undefined) s.getRange(r, H.col[k] + 1).setValue(data[k]); });
+  audit_(me, t._row ? 'Template changed' : 'Template added', data.Name, '');
+  return { ok: true, template: rowOut_(s, H, r) };
+}
+
+/* ---------- mail ---------- */
+
+/** op mailRetry { row, key }: puts a Failed MailQueue row back in the queue with a fresh count of attempts. */
+function mailRetry_(p, cfg, me) {
+  const sh = ensureTab_(TAB.mail, MAIL_HEADERS), H = headers_(sh), r = Number(p.row);
+  if (!(r >= 2 && r <= sh.getLastRow())) return MOVED;
+  const cur = rowAt_(sh, H, r);
+  if (str_(cur.Key) !== String(p.key || '')) return MOVED;
+  if (mailStatus_(cur.Status) !== 'failed') return { ok: false, error: 'invalid', message: 'Only a Failed email can be tried again.' };
+  mailWrite_(sh, H, r, { Status: 'Queued', Attempts: 0, 'Last error': 'Retried by ' + me.name });
+  audit_(me, 'Email retried', str_(cur.To), str_(cur.Subject));
+  return { ok: true };
+}
+
+/** op mailDrain: "Send queued mail now", with a one-minute budget so the page gets its answer. */
+function mailDrain_(p, cfg, me) {
+  const res = drainMailQueue(60000);
+  if (res && res.error === 'busy') return res;
+  audit_(me, 'Sent queued mail', '', (res.sent || 0) + ' sent, ' + (res.failed || 0) + ' failed, ' + (res.left || 0) + ' still queued');
+  return { ok: true, sent: res.sent || 0, failed: res.failed || 0, left: res.left || 0, message: (res.sent || 0) + ' sent, ' + (res.failed || 0) + ' failed, ' + (res.left || 0) + ' still waiting.' };
+}
+
+/* ---------- contacts ---------- */
+
+/** op contactSave { contact: { _row?, match?, First, Last, Email, Branch, Notes, Mail opt-out } }. */
+function contactSave_(p, cfg, me) {
+  const c = p.contact || {}, sh = ensureTab_(TAB.contacts, CONTACT_HEADERS), H = headers_(sh);
+  const data = { First: clean_(c.First, 60), Last: clean_(c.Last, 60), Email: clean_(c.Email, 120).toLowerCase(), Branch: clean_(c.Branch, 120), Notes: clean_(c.Notes, 500) };
+  data[REG_OPTOUT] = yes_(c[REG_OPTOUT]) ? 'Yes' : '';
+  if (!data.First && !data.Last && !data.Email) return { ok: false, error: 'invalid', message: 'Add a name or an email.' };
+  if (data.Email && !EMAIL_RE.test(data.Email)) return { ok: false, error: 'invalid', message: 'That email address does not look right.' };
+  let r;
+  if (c._row) { r = adminRow_(sh, H, '__none__', '', c._row, c.match); if (r < 0) return MOVED; }
+  else {
+    if (data.Email && rows_(TAB.contacts).some(x => str_(x.Email).trim().toLowerCase() === data.Email)) return { ok: false, error: 'invalid', message: 'That email is already on the Contacts tab.' };
+    sh.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : '')); r = sh.getLastRow();
+  }
+  Object.keys(data).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(data[k]); });
+  audit_(me, c._row ? 'Contact changed' : 'Contact added', (data.First + ' ' + data.Last).trim() || data.Email, data[REG_OPTOUT] ? 'Mail opt-out' : '');
+  return { ok: true, contact: rowOut_(sh, H, r) };
+}
+
+/* ---------- requests ---------- */
+
+/** A new Requests row. */
+function addRequest_(data) {
+  const sh = ensureTab_(TAB.requests, REQUEST_HEADERS), H = headers_(sh), now = new Date();
+  const row = Object.assign({ ID: 'R-' + Utilities.getUuid().slice(0, 8).toUpperCase(), Created: now, Status: 'Open', Updated: now }, data);
+  sh.appendRow(H.names.map(n => row[n] !== undefined ? row[n] : ''));
+  return rowOut_(sh, H, sh.getLastRow());
+}
+
+/** op reqAdd { request: { Area, Request, Household ID? } }: a change request from the committee. */
+function reqAdd_(p, cfg, me) {
+  const q = p.request || {}, text = clean_(q.Request, 2000);
+  if (!text) return { ok: false, error: 'invalid', message: 'Say what should change.' };
+  const out = addRequest_({ Source: 'committee', From: clean_(me.name, 80), 'Household ID': clean_(q['Household ID'], 20), Area: REQUEST_AREAS.indexOf(q.Area) >= 0 ? q.Area : 'Other', Request: text, 'Assigned to': clean_(q['Assigned to'], 80) });
+  audit_(me, 'Request added', out.ID, text.slice(0, 120));
+  return { ok: true, request: out };
+}
+
+/** op reqSet { ID | _row + match, Status?, Assigned to?, Reply?, emailReply? }: moves a request along; a reply to a family can be emailed. */
+function reqSet_(p, cfg, me) {
+  const sh = ensureTab_(TAB.requests, REQUEST_HEADERS), H = headers_(sh), r = adminRow_(sh, H, 'ID', p.ID, p._row, p.match);
+  if (r < 0) return MOVED;
+  const cur = rowAt_(sh, H, r), set = {}, changed = [];
+  if (p.Status !== undefined) { if (REQUEST_STATUSES.indexOf(p.Status) < 0) return { ok: false, error: 'invalid', message: 'Unknown status.' }; set.Status = p.Status; }
+  if (p['Assigned to'] !== undefined) set['Assigned to'] = clean_(p['Assigned to'], 80);
+  if (p.Area !== undefined && REQUEST_AREAS.indexOf(p.Area) >= 0) set.Area = p.Area;
+  if (p.Reply !== undefined) set.Reply = clean_(p.Reply, 4000);
+  Object.keys(set).forEach(k => { if (String(plain_(cur[k])) !== String(set[k]).replace(/^'/, '')) changed.push(k); });
+  let note = '';
+  if (p.emailReply) {
+    const reply = str_(set.Reply !== undefined ? set.Reply : cur.Reply).trim();
+    const rs = sheet_(TAB.reg), RH = headers_(rs), ri = regIndex_(rs, RH, cur['Household ID']), reg = ri > 0 ? rowAt_(rs, RH, ri) : null;
+    if (!reply) return { ok: false, error: 'invalid', message: 'Write the reply first.' };
+    if (!reg || !str_(reg.Email).trim()) return { ok: false, error: 'invalid', message: 'This request has no household with an email to reply to.' };
+    const name = str_(reg.Preferred).trim() || str_(reg.First).trim() || 'cousin';
+    const html = mailWrap_('<p>Hi ' + htmlEsc_(name) + ',</p><p>Thank you for your message to the committee:</p>' +
+      '<p style="border-left:3px solid #d8d0c0;padding-left:12px;color:#555">' + htmlEsc_(str_(cur.Request)).replace(/\n/g, '<br>') + '</p>' +
+      draftHtml_(reply) + '<p>Questions? Reply to this email. It reaches the committee.</p>', cfg);
+    const res = sendMail_({ to: str_(reg.Email).trim(), toName: name, subject: 'About your request: Lewis Family Reunion 2027', html: html, text: htmlToText_(html),
+      key: 'request:' + str_(cur.ID) + ':' + hash_(reply).slice(0, 10), kind: 'request', householdId: str_(reg['Household ID']) }, cfg);
+    if (!res.ok) return { ok: false, error: 'mail', message: 'Not sent: ' + res.error };
+    set.Replied = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' · ' + me.name + ' · ' + res.via;
+    changed.push('emailed reply'); note = 'The reply is on its way to ' + str_(reg.Email).trim() + '.';
+  }
+  if (!changed.length) return { ok: true, request: rowOut_(sh, H, r) };
+  set.Updated = new Date();
+  Object.keys(set).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(set[k]); });
+  audit_(me, 'Request updated', str_(cur.ID), changed.join(', ') + (set.Status ? ' → ' + set.Status : ''));
+  return { ok: true, request: rowOut_(sh, H, r), message: note };
+}
+
+/** action request (family code + registration token): a family asks the committee for a change. */
+function familyRequest_(p, cfg) {
+  const found = findByToken_(p.token);
+  if (!found) return { ok: false, error: 'token', message: 'Open your registration first, then send your request.' };
+  const text = clean_(p.request, 1500);
+  if (!text) return { ok: false, error: 'invalid', message: 'Tell the committee what you would like changed.' };
+  const row = found.row, id = str_(row['Household ID']), cache = CacheService.getScriptCache(), k = 'reqs:' + id, n = Number(cache.get(k)) || 0;
+  if (n >= REQUESTS_PER_HOUR) return { ok: false, error: 'busy', message: 'You have sent several requests in the last hour. The committee has them; please wait for a reply.' };
+  cache.put(k, String(n + 1), 3600);
+  const who = (str_(row.Preferred || row.First) + ' ' + str_(row.Last)).trim();
+  const out = addRequest_({ Source: 'family', From: clean_(who, 130), 'Household ID': id, Area: 'Registration', Request: text });
+  if (yes_(cfg.notifyCommittee) && cfg.email) {
+    try {
+      const html = mailWrap_('<p>A family sent a change request from My Registration.</p><p><b>From:</b> ' + htmlEsc_(who) + ' (' + htmlEsc_(id) + ')<br><b>Request:</b> ' +
+        htmlEsc_(text).replace(/\n/g, '<br>') + '</p><p>Answer it in the back office, under Requests.</p>', cfg);
+      sendMail_({ to: String(cfg.email), toName: 'Reunion Committee', subject: 'Change request: ' + who, html: html, text: htmlToText_(html),
+        key: 'reqnote:' + out.ID, kind: 'request', householdId: id }, cfg);
+    } catch (err) { console.warn('request note failed'); }
+  }
+  return { ok: true, message: 'Sent to the committee. They will reply by email.', mine: mineData_(row, cfg) };
+}
+
+/* ---------- money ---------- */
+
+/** op expSave / xferSave / holderSave { item: { _row?, match?, ...columns } }: adds or changes one row of a money tab. */
+function moneySave_(tab, p, cfg, me) {
+  const headers = tab === TAB.exp ? EXPENSE_HEADERS : tab === TAB.xfer ? TRANSFER_HEADERS : HOLDER_HEADERS;
+  const it = p.item || {}, sh = ensureTab_(tab, headers), H = headers_(sh), data = {};
+  headers.forEach(h => { if (it[h] !== undefined) data[h] = clean_(it[h], h === 'Note' || h === 'Notes' ? 500 : 200); });
+  if (data.Amount !== undefined) {
+    const a = Math.round(Number(String(data.Amount).replace(/[$,\s]/g, '')) * 100) / 100;
+    if (!(a > 0 && a < 1000000)) return { ok: false, error: 'invalid', message: 'Enter the amount.' };
+    data.Amount = a;
+  }
+  if (data.Date !== undefined && data.Date !== '' && !isoDay_(data.Date)) return { ok: false, error: 'invalid', message: 'The date should look like 2026-12-15.' };
+  if (data.Receipt && !/^https:\/\//i.test(data.Receipt)) return { ok: false, error: 'invalid', message: 'The receipt should be a link that starts with https://.' };
+  if (data.Email) { data.Email = data.Email.toLowerCase(); if (!EMAIL_RE.test(data.Email)) return { ok: false, error: 'invalid', message: 'That email address does not look right.' }; }
+  if (tab === TAB.exp && !it._row && (!data.What || data.Amount === undefined)) return { ok: false, error: 'invalid', message: 'Say what it was for and the amount.' };
+  if (tab === TAB.xfer && !it._row && (!data.From || !data.To || data.Amount === undefined)) return { ok: false, error: 'invalid', message: 'Fill in From, To and the amount.' };
+  if (tab === TAB.holders && !data.Name && !it._row) return { ok: false, error: 'invalid', message: 'Give the holder a name.' };
+  if (tab === TAB.exp && data.Status !== undefined && data.Status && EXPENSE_STATUSES.indexOf(data.Status) < 0) return { ok: false, error: 'invalid', message: 'Status is Paid or Planned.' };
+  let r;
+  if (it._row) { r = adminRow_(sh, H, '__none__', '', it._row, it.match); if (r < 0) return MOVED; }
+  else { if (tab !== TAB.holders && !data.Date) data.Date = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Los_Angeles', 'yyyy-MM-dd'); sh.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : '')); r = sh.getLastRow(); }
+  Object.keys(data).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(data[k]); });
+  moneySummary_();
+  const out = rowOut_(sh, H, r), label = tab === TAB.exp ? 'Expense' : tab === TAB.xfer ? 'Transfer' : 'Holder';
+  audit_(me, label + (it._row ? ' changed' : ' added'), str_(out.What || out.Name || (out.From + ' → ' + out.To)), out.Amount !== undefined && out.Amount !== '' ? money_(out.Amount) : '');
+  return { ok: true, item: out, money: JSON.parse(JSON.stringify(moneyData_(config_()))) };
+}
+
+/** op budgetSet { category, budget }: the budget for one category (a new Budget row when the category is new). */
+function budgetSet_(p, cfg, me) {
+  const sh = ensureTab_(TAB.budget, BUDGET_HEADERS), H = headers_(sh), name = clean_(p.category, 80);
+  if (!name) return { ok: false, error: 'invalid', message: 'Name the category.' };
+  const raw = String(p.budget == null ? '' : p.budget).replace(/[$,\s]/g, ''), amt = raw === '' ? '' : Math.round(Number(raw) * 100) / 100;
+  if (amt !== '' && !(amt >= 0 && amt < 1000000)) return { ok: false, error: 'invalid', message: 'Enter the budget as a number.' };
+  let r = -1;
+  rows_(TAB.budget).forEach((b, i) => { if (r < 0 && nameKey_(b.Category) === nameKey_(name)) r = i + 2; });
+  if (r < 0) { sh.appendRow(H.names.map(n => n === 'Category' ? name : '')); r = sh.getLastRow(); }
+  sh.getRange(r, H.col.Budget + 1).setValue(amt);
+  moneySummary_();
+  audit_(me, 'Budget set', name, amt === '' ? 'cleared' : money_(amt));
+  return { ok: true, money: JSON.parse(JSON.stringify(moneyData_(config_()))), budget: plainRows_(TAB.budget).filter(b => str_(b.Category).trim()) };
+}
+
+/* ---------- settings ---------- */
+
+/** op cfgSet { key, value }: one of ADMIN_CFG_KEYS, checked for its kind (fee, date, Yes/No, email), then the balances. */
+function cfgSet_(p, cfg, me) {
+  const key = String(p.key || '');
+  if (ADMIN_CFG_KEYS.indexOf(key) < 0) return { ok: false, error: 'invalid', message: 'That setting can only be changed in the Sheet.' };
+  let v = clean_(p.value, 500);
+  if (ADMIN_CFG_FEES.indexOf(key) >= 0 && v !== '') { const n = Number(v.replace(/[$,\s]/g, '')); if (!(n >= 0 && n < 10000)) return { ok: false, error: 'invalid', message: 'A fee is a number, such as 245, or 0 for free.' }; v = n; }
+  if (ADMIN_CFG_DATES.indexOf(key) >= 0 && v !== '' && !isoDay_(v)) return { ok: false, error: 'invalid', message: 'A date should look like 2027-04-30.' };
+  if (ADMIN_CFG_YESNO.indexOf(key) >= 0) v = yes_(v) ? 'Yes' : 'No';
+  if (key === 'treasurerEmail' && v !== '') { v = String(v).toLowerCase(); if (!EMAIL_RE.test(v)) return { ok: false, error: 'invalid', message: 'That email address does not look right.' }; }
+  const sh = sheet_(TAB.cfg), all = sh.getDataRange().getValues();
+  let r = -1;
+  for (let i = 1; i < all.length; i++) if (String(all[i][0]).trim() === key) { r = i + 1; break; }
+  const was = r > 0 ? plain_(all[r - 1][1]) : '';
+  if (r < 0) { sh.appendRow([key, v, CONFIG_NOTES[key] || '']); r = sh.getLastRow(); }
+  const c = sh.getRange(r, 2);
+  if (ADMIN_CFG_DATES.indexOf(key) >= 0) c.setNumberFormat('@');
+  c.setValue(v);
+  recompute_();
+  audit_(me, 'Setting changed', key, String(was) + ' → ' + String(v));
+  return { ok: true, key: key, value: plain_(v) };
+}
+
+/** op entryVisible { entryId, visible }: shows or hides a post on the site, and its photo with it (as onEntriesEdit does). */
+function entryVisible_(p, cfg, me) {
+  const sh = sheet_(TAB.ent), H = headers_(sh), r = adminRow_(sh, H, 'Entry ID', p.entryId, 0, null);
+  if (r < 0) return MOVED;
+  sh.getRange(r, H.col.Visible + 1).setValue(!!p.visible);
+  const cur = rowAt_(sh, H, r), photo = str_(cur['Photo ID']).trim();
+  if (photo) { const folder = existingPhotoFolder_(cfg); if (folder) setPhotoSharing_(photo, !!p.visible, folder); }
+  audit_(me, p.visible ? 'Post shown' : 'Post hidden', str_(cur['Entry ID']), str_(cur.Type) + ': ' + (str_(cur.Title) || str_(cur.Body).slice(0, 60)));
+  const out = rowOut_(sh, H, r); delete out['Token hash'];
+  return { ok: true, entry: out };
+}
+
+/** op adminSave { admin: { _row?, match?, Name, Email, Level, Active, Notes } }: who may sign in. The last active Admin stays. */
+function adminSave_(p, cfg, me) {
+  const a = p.admin || {}, sh = ensureTab_(TAB.admins, ADMIN_HEADERS), H = headers_(sh);
+  const data = { Name: clean_(a.Name, 80), Email: clean_(a.Email, 120).toLowerCase(), Level: ADMIN_LEVELS.indexOf(a.Level) >= 0 ? a.Level : 'Viewer', Active: a.Active !== false, Notes: clean_(a.Notes, 300) };
+  if (!data.Name || !EMAIL_RE.test(data.Email)) return { ok: false, error: 'invalid', message: 'Give a name and a valid email address.' };
+  const rows = rows_(TAB.admins);
+  let r;
+  if (a._row) { r = adminRow_(sh, H, '__none__', '', a._row, a.match); if (r < 0) return MOVED; }
+  else {
+    if (rows.some(x => str_(x.Email).trim().toLowerCase() === data.Email)) return { ok: false, error: 'invalid', message: 'That email is already on the list.' };
+    r = firstEmptyRow_(sh, H);
+  }
+  const after = rows.map((x, i) => i + 2 === r ? data : x);
+  if (r > rows.length + 1) after.push(data);
+  if (!after.some(x => yes_(x.Active) && nameKey_(x.Level) === 'admin' && str_(x.Email).trim())) return { ok: false, error: 'invalid', message: 'Keep at least one active Admin, or nobody can manage the list.' };
+  if (a._row && rows.some((x, i) => i + 2 !== r && str_(x.Email).trim().toLowerCase() === data.Email)) return { ok: false, error: 'invalid', message: 'That email is already on the list.' };
+  Object.keys(data).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(data[k]); });
+  audit_(me, a._row ? 'Admin changed' : 'Admin added', data.Email, data.Level + (data.Active ? '' : ', not active'));
+  return { ok: true, admin: rowOut_(sh, H, r) };
+}

@@ -86,8 +86,8 @@ Use Safari on an iPhone, since that's what most of the family uses. Tick each bo
 
 ## Apps Script redeploy notes (for any future `Code.gs` change)
 
-- Paste → Save → **Deploy → Manage deployments → Edit → New version → Deploy**. Never "New deployment", which would change the URL.
-- Run `setup` again only when a change adds new Google permissions (Google will prompt you), like this one did.
+- Paste → Save → **Deploy → Manage deployments → Edit → New version → Deploy**. Never "New deployment", which would change the URL. Or let GitHub do it: [docs/DEPLOY.md](docs/DEPLOY.md).
+- A new version runs `setup` by itself on the first back office visit or the next hourly run. Run `setup` from the editor only when a change adds new Google permissions (Google will prompt you).
 - The **Reunion** menu in the Sheet: *Refresh balances and status*, *Send queued mail now*, *Send me a test email*, *Send approved updates now*, *Send the money report now*, *Draft update with AI*, *Email me this draft*, *Sync photo privacy*, *Make review links*, *Run setup*.
 - Keep `PHOTO_MAX_BYTES` in `Code.gs` and `PHOTO.maxUpload` in `app.js` the same (6 MB).
 
@@ -209,4 +209,40 @@ Checks for a committee update to every household. Do them after `setup` has been
 | Email says `Hi cousin,` | The household has no Preferred or First name on Registrations. |
 | **Draft** starts with `ERROR:` | The AI call failed; the text says why. Fix the key or credit, clear the cell, try again, or write the email by hand. |
 | Only some households got it today | Normal for a big list. Brevo allows about 300 a day; the hourly drain sends the rest tomorrow. |
+
+---
+
+# Back office
+
+Do these after the new `Code.gs` is deployed with a new version. You need a phone and an inbox you can read. The first back office visit sets the backend up by itself (it adds the **Admins**, **Audit** and **Requests** tabs and the `googleClientId` Config row), so the first page load can take half a minute.
+
+**Sign in**
+- [ ] Sheet → **Admins**: your row is there with Level `Admin` and **Active** ticked (`setup` adds whoever runs it).
+- [ ] Open https://lewisfamilyroots.com/admin/ on your phone. Type your email, **Email me a code**. Within a minute a 6-digit code arrives from `committee@lewisfamilyroots.com`.
+- [ ] Type a wrong code: "That code is not right". Type the right one: the Dashboard opens with your name at the top.
+- [ ] Try an address that is not on Admins: the page says the same "If that address is on the committee list..." and no email arrives.
+- [ ] Sheet → **Audit**: a `Signed in` row with your name. No code anywhere on the tab.
+
+**Sign in with Google (after `googleClientId` is set, docs/ADMIN.md)**
+- [ ] Reload the sign-in page: a **Sign in with Google** button sits above "or by email".
+- [ ] Press it and pick the Google account on your Admins row: the Dashboard opens. **Audit** has `Signed in with Google`.
+- [ ] Sign out, press it again and pick a Google account that is not on Admins: the page names that address and says it is not on the committee list.
+- [ ] Clear `googleClientId`, reload: the button is gone and the email code still works.
+
+**A payment**
+- [ ] On the website, open your test household's private link and report a $1 payment on My Registration.
+- [ ] Back office → **Payments** (Reload if it was already open): the $1 is under "Needs a look". Press **Confirm**, then **Confirm** in the box.
+- [ ] One "Payment confirmed" email reaches the household. Sheet → **Payments**: Status `Confirmed`, **Confirmed by** your name, **Receipt sent** filled. **Audit** has `Payment Confirmed`.
+- [ ] Press **Not received** on the same payment, then **Confirm** again: one more email each time, never two for the same change.
+
+**A change request**
+- [ ] My Registration → "Ask the committee for a change": type a test request and **Send to the committee**. It shows under the box as **Sent**.
+- [ ] Back office → **Requests**: it is there with your household. Write a reply, **Save and email reply**. The reply email arrives, and after a reload My Registration shows the reply and **Done** (once you set Status to Done).
+
+**An update**
+- [ ] **Emails → + New email**: Subject `Back office test`, who gets it `test`, a short email. **Preview** shows it as Cousin Lewis gets it. **Save draft**, **Approve**, **Send now**. The proof reaches the Config `email`; the Updates tab row has **Sent at** and **Sent** `1`.
+
+**A Viewer**
+- [ ] Settings → **Who can sign in**: add a second address you can read as **Viewer**. Sign in with it in a private window: every screen opens, and there are no Confirm, Save or Send buttons.
+- [ ] Untick its **Active** box on the Admins tab. Its next click in the back office goes back to the sign-in.
 
