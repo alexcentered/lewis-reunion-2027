@@ -13,7 +13,7 @@
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   };
-  var S = { session: store.get(SKEY), me: null, d: null, loadedAt: 0, draft: {}, f: {}, preview: {}, syncing: false, stale: false };
+  var S = { session: store.get(SKEY), me: null, d: null, loadedAt: 0, draft: {}, f: {}, preview: {}, pvBusy: {}, syncing: false, stale: false };
   var app = document.getElementById('app'), main = null, navEl = null, syncEl = null;
   var TEXT = '︎';   // keeps the marks below as plain symbols, never picture emoji
   var VIEWS = [
@@ -317,7 +317,7 @@
       h('header', { class: 'top glass' }, h('div', { class: 'top-in' },
         h('a', { class: 'brand', href: '#dash' }, h('b', null, 'LFR'), h('span', null, 'Back office')),
         h('span', { class: 'top-sp' }), syncEl,
-        h('button', { class: 'btn sm ghost', type: 'button', title: 'Load the latest from the Sheet', onclick: function () { load(false); } }, '↻ Reload'),
+        h('button', { class: 'btn sm ghost', type: 'button', title: 'Load the latest from the Sheet', onclick: function () { load(false); }, 'aria-label': 'Reload' }, '↻', h('span', { class: 'tl' }, ' Reload')),
         themeSwitch(),
         h('span', { class: 'who', title: S.me ? S.me.email : '' }, S.me ? S.me.name + ' · ' + S.me.level : ''),
         h('button', { class: 'btn sm', type: 'button', onclick: function () { signOut(); } }, 'Sign out'))),
@@ -705,27 +705,52 @@
     return { ID: u ? str(u.ID) : '', Subject: val(k + 'Subject', u ? str(u.Subject) : ''), Draft: val(k + 'Draft', u ? str(u.Draft) : ''), Notes: val(k + 'Notes', u ? str(u.Notes) : ''),
       Audience: val(k + 'Audience', u ? low(u.Audience) : 'all'), Template: val(k + 'Template', u ? str(u.Template) : ''), 'Send on': val(k + 'Send on', u ? str(u['Send on']) : '') };
   }
+  /* Emails open as a preview: the email as a family gets it, fetched from the backend when the page opens and again
+     whenever the saved row changes. Edit opens the form; Save or Cancel returns to the preview. */
+  function autoPreview(key, payload, sig) {
+    var pv = S.preview[key];
+    if ((pv && pv.sig === sig) || S.pvBusy[key] === sig) return;
+    S.pvBusy[key] = sig;
+    op('updPreview', payload).then(function (res) {
+      if (S.pvBusy[key] !== sig) return;
+      delete S.pvBusy[key];
+      S.preview[key] = res.ok ? Object.assign(res, { sig: sig }) : { sig: sig, error: res.message || 'No preview came back.' };
+      softRender();
+    });
+  }
+  function previewCard(pv, opts) {
+    opts = opts || {};
+    var head = h('div', { class: 'card-h' }, h('h2', null, 'Preview'), h('span', { class: 'note' }, 'As the made-up Cousin Lewis household gets it'),
+      pv && !pv.error && opts.count ? h('div', { class: 'acts' }, h('span', { class: 'pill plain' }, plural(pv.count, 'address', 'addresses') + (pv.skipped ? ' · ' + pv.skipped + ' skipped' : ''))) : null);
+    if (!pv || (!pv.html && !pv.error && !pv.problems)) return h('div', { class: 'card glass' }, head, h('div', { class: 'empty' }, 'Loading the preview…'));
+    if (pv.error) return h('div', { class: 'card glass' }, head, h('div', { class: 'callout' }, pv.error));
+    var probs = (pv.problems || []).filter(function (x) { return !opts.skip || opts.skip.indexOf(x) < 0; });
+    return h('div', { class: 'card glass' }, head,
+      probs.length ? h('ul', { class: 'problems' }, probs.map(function (x) { return h('li', null, x); })) : null,
+      pv.subject ? h('p', { style: 'margin:10px 0 8px' }, h('span', { class: 'muted' }, 'Subject: '), pv.subject) : null,
+      pv.html ? h('iframe', { class: 'preview', sandbox: '', title: 'Email preview', srcdoc: '<!doctype html><meta charset="utf-8"><body style="margin:16px;background:#fff">' + pv.html }) : h('div', { class: 'empty' }, 'No words yet. Press Edit to write it.'));
+  }
   function composer(key) {
     var isNew = key === 'new', u = isNew ? null : findUpd(key);
     if (!isNew && !u) return [header('Email not found', key, h('a', { class: 'btn', href: '#emails' }, '← Emails')), h('div', { class: 'card glass' }, empty('Press Reload; it may have changed in the Sheet.'))];
     var k = 'upd:' + key + ':', st = u ? updState(u) : ['New', ''], sent = st[0] === 'Sent' || st[0] === 'Sending', locked = sent || !isAdmin();
     var cur = updFields(k, u), saved = u ? updFields('__none__', u) : null;
-    var dirty = !u || ['Subject', 'Draft', 'Notes', 'Audience', 'Template', 'Send on'].some(function (f) { return str(cur[f]) !== str(saved[f]); });
+    function changed() { var c = updFields(k, u); return !u || ['Subject', 'Draft', 'Notes', 'Audience', 'Template', 'Send on'].some(function (f) { return str(c[f]) !== str(saved[f]); }); }
+    var dirty = changed();
+    var editing = !locked && (isNew || !!S.f['edit:' + key] || dirty);
     var pv = S.preview[key];
-    var draftEl = area(k + 'Draft', cur.Draft, { class: 'in tall', disabled: locked || null, placeholder: 'Hi,\n\nWrite the email here. Leave a blank line between paragraphs. "Hi <name>," is added for each family, and the committee sign-off goes at the end.' });
-    var tplOptions = [['', 'None']].concat(S.d.templates.filter(function (t) { return S.d.lists.tplReserved.indexOf(t.Name) < 0; }).map(function (t) { return [t.Name, t.Name]; }));
-    var tplSel = select(k + 'Template', cur.Template, tplOptions, { disabled: locked || null });
-    tplSel.addEventListener('change', function () {
-      var t = S.d.templates.filter(function (x) { return x.Name === tplSel.value; })[0];
-      if (!t) return;
-      if (!str(val(k + 'Subject', cur.Subject)).trim()) S.draft[k + 'Subject'] = str(t.Subject);
-      if (!str(val(k + 'Draft', cur.Draft)).trim()) S.draft[k + 'Draft'] = str(t.Body);
-      render();
-    });
     function payload() { var f = updFields(k, u); if (u) { f._row = u._row; f.match = { Subject: str(u.Subject) }; } return { update: f }; }
+    if (!editing && u) autoPreview(key, payload(), JSON.stringify(saved));
+    var bEdit = h('button', { class: 'btn pri', type: 'button' }, '✎ Edit');
+    bEdit.addEventListener('click', function () { S.f['edit:' + key] = true; render(); });
     var bSave = h('button', { class: 'btn pri', type: 'button', disabled: !dirty || null }, isNew ? 'Save draft' : 'Save changes');
     bSave.addEventListener('click', function () {
-      act(bSave, 'updSave', payload(), { patch: function (res) { upsert(S.d.updates, res.update); clearDraft(k); delete S.preview[key]; S.preview[updKey(res.update)] = null; }, after: function (res) { var nk = updKey(res.update); if (nk !== key) location.replace('#emails/' + encodeURIComponent(nk)); }, ok: 'Saved. Not approved yet.' });
+      act(bSave, 'updSave', payload(), { patch: function (res) { upsert(S.d.updates, res.update); clearDraft(k); delete S.f['edit:' + key]; delete S.preview[key]; delete S.preview[updKey(res.update)]; }, after: function (res) { var nk = updKey(res.update); if (nk !== key) location.replace('#emails/' + encodeURIComponent(nk)); }, ok: 'Saved. Check the preview, then approve.' });
+    });
+    var bCancel = h('button', { class: 'btn ghost', type: 'button' }, dirty ? 'Cancel changes' : '← Back to preview');
+    bCancel.addEventListener('click', function () {
+      var back = function () { clearDraft(k); delete S.f['edit:' + key]; if (S.preview[key] && !S.preview[key].sig) delete S.preview[key]; render(); };
+      if (changed()) ask('Cancel your changes?', 'The email goes back to what was last saved.', 'Cancel changes', 'badb').then(function (ok) { if (ok) back(); }); else back();
     });
     var bPrev = h('button', { class: 'btn', type: 'button' }, 'Preview');
     bPrev.addEventListener('click', function () {
@@ -742,9 +767,9 @@
       };
       if (str(val(k + 'Draft', cur.Draft)).trim()) ask('Replace the words?', 'The AI draft takes the place of what is in the email box now.', 'Replace').then(function (ok) { if (ok) go2(); }); else go2();
     });
-    var bApprove = h('button', { class: 'btn okb', type: 'button', disabled: (dirty || !u) || null, title: dirty ? 'Save first' : '' }, '✓ Approve');
+    var bApprove = h('button', { class: 'btn okb', type: 'button' }, '✓ Approve');
     bApprove.addEventListener('click', function () {
-      ask('Approve this email?', 'It goes to "' + cur.Audience + '"' + (pv ? ' (' + plural(pv.count, 'address', 'addresses') + ')' : '') + ' at the next 9 am run' + (cur['Send on'] ? ' on or after ' + day(cur['Send on']) : '') + ', or now if you press Send now.', 'Approve').then(function (ok) {
+      ask('Approve this email?', 'It goes to "' + cur.Audience + '"' + (pv && !pv.error ? ' (' + plural(pv.count, 'address', 'addresses') + ')' : '') + ' at the next 9 am run' + (cur['Send on'] ? ' on or after ' + day(cur['Send on']) : '') + ', or now if you press Send now.', 'Approve').then(function (ok) {
         if (ok) act(bApprove, 'updApprove', { ID: u.ID, approved: true }, { patch: function (res) { upsert(S.d.updates, res.update); } });
       });
     });
@@ -765,52 +790,107 @@
         if (ok) act(bDiscard, 'updDiscard', u.ID ? { ID: u.ID } : { _row: u._row, match: { Subject: str(u.Subject) } }, { patch: function () { S.d.updates = S.d.updates.filter(function (x) { return x !== u; }); clearDraft(k); }, after: function () { location.replace('#emails'); }, ok: 'Thrown away.' });
       });
     });
-    function insertField(name) {
-      var el = main.querySelector('textarea[data-draft]'); if (!el || el.disabled) return;
-      var s = el.selectionStart || el.value.length, e = el.selectionEnd || s, ins = '{{' + name + '}}';
-      el.value = el.value.slice(0, s) + ins + el.value.slice(e); S.draft[k + 'Draft'] = el.value; el.focus(); el.setSelectionRange(s + ins.length, s + ins.length);
-    }
-    draftEl.setAttribute('data-draft', '1');
     var approved = u && yes(u.Approved) && !sent;
-    return [
+    var top = [
       header(isNew ? 'New email' : str(u.Subject) || '(no subject)', isNew ? 'Saved emails wait in the Updates tab until someone approves them.' : [u.ID, 'created ' + day(u.Created), st[0]].filter(Boolean).join(' · '),
         h('a', { class: 'btn', href: '#emails' }, '← Emails')),
       sent ? h('div', { class: 'tiles' }, tile('Status', h('span', { style: 'font-size:.9rem' }, pill(st[0], st[1]))), tile('Queued', String(u.Sent || 0), 'emails'), tile('Skipped', String(u.Skipped || 0), 'opted out or no email'), tile('Sent at', st[0] === 'Sent' ? when(u['Sent at']) : '…')) : null,
-      str(u && u.Failed) ? h('div', { class: 'callout', style: 'margin-bottom:16px' }, u.Failed) : null,
-      h('div', { class: 'card glass' },
+      str(u && u.Failed) ? h('div', { class: 'callout', style: 'margin-bottom:16px' }, u.Failed) : null];
+
+    if (!editing) {
+      var audLabel = (audienceOptions().filter(function (o) { return o[0] === low(cur.Audience); })[0] || [0, cur.Audience || '—'])[1];
+      return top.concat([
+        h('div', { class: 'card glass' },
+          h('dl', { class: 'kv' },
+            h('dt', null, 'Status'), h('dd', null, pill(st[0], st[1])),
+            h('dt', null, 'Who gets it'), h('dd', null, audLabel, pv && !pv.error ? h('span', { class: 'faint' }, ' · ' + plural(pv.count, 'address', 'addresses') + (pv.skipped ? ', ' + pv.skipped + ' skipped' : '')) : null),
+            h('dt', null, 'Send on'), h('dd', null, cur['Send on'] ? day(cur['Send on']) : 'The next 9 am run after approval'),
+            cur.Template ? h('dt', null, 'Template') : null, cur.Template ? h('dd', null, cur.Template) : null),
+          isAdmin() ? h('div', { class: 'row', style: 'margin-top:14px' },
+            sent ? null : bEdit, bTest, h('span', { class: 'spacer' }),
+            !sent && !approved ? bDiscard : null,
+            !sent && !approved ? bApprove : null,
+            approved ? bUn : null,
+            approved ? bSend : null) : null,
+          approved ? h('div', { class: 'note', style: 'margin-top:8px;text-align:right' }, 'Approved. Editing takes the approval off.') : null),
+        previewCard(pv, { count: true })
+      ]);
+    }
+
+    var draftEl = area(k + 'Draft', cur.Draft, { class: 'in tall', placeholder: 'Hi,\n\nWrite the email here. Leave a blank line between paragraphs. "Hi <name>," is added for each family, and the committee sign-off goes at the end.' });
+    var tplOptions = [['', 'None']].concat(S.d.templates.filter(function (t) { return S.d.lists.tplReserved.indexOf(t.Name) < 0; }).map(function (t) { return [t.Name, t.Name]; }));
+    var tplSel = select(k + 'Template', cur.Template, tplOptions);
+    tplSel.addEventListener('change', function () {
+      var t = S.d.templates.filter(function (x) { return x.Name === tplSel.value; })[0];
+      if (!t) return;
+      if (!str(val(k + 'Subject', cur.Subject)).trim()) S.draft[k + 'Subject'] = str(t.Subject);
+      if (!str(val(k + 'Draft', cur.Draft)).trim()) S.draft[k + 'Draft'] = str(t.Body);
+      render();
+    });
+    function insertField(name) {
+      var el = main.querySelector('textarea[data-draft]'); if (!el || el.disabled) return;
+      var s = el.selectionStart || el.value.length, e = el.selectionEnd || s, ins = '{{' + name + '}}';
+      el.value = el.value.slice(0, s) + ins + el.value.slice(e); S.draft[k + 'Draft'] = el.value; el.focus(); el.setSelectionRange(s + ins.length, s + ins.length); sync();
+    }
+    draftEl.setAttribute('data-draft', '1');
+    var shown = pv && !pv.sig ? pv : null;
+    // Typing does not redraw the page (focus would jump), so Save, Cancel and the note follow the form as it changes.
+    var unsaved = h('div', { class: 'note', style: 'margin-top:8px;text-align:right' });
+    function sync() {
+      var d = changed();
+      bSave.disabled = !d; bCancel.textContent = d ? 'Cancel changes' : '← Back to preview';
+      unsaved.textContent = d && u ? 'Unsaved changes.' + (approved ? ' Saving takes the approval off.' : '') : '';
+    }
+    sync();   // in the form, only a preview of what is typed (the Preview button)
+    var form = h('div', { class: 'card glass' },
         h('div', { class: 'form' },
-          field('Subject', input(k + 'Subject', cur.Subject, { disabled: locked || null, placeholder: 'Lewis Reunion: ...' }), 'Fields such as {{first name}} work here too.', true),
-          field('Who gets it', select(k + 'Audience', cur.Audience, audienceOptions(), { disabled: locked || null })),
-          field('Send on', input(k + 'Send on', cur['Send on'], { type: 'date', disabled: locked || null }), 'Blank: the next 9 am run after approval.'),
+          field('Subject', input(k + 'Subject', cur.Subject, { placeholder: 'Lewis Reunion: ...' }), 'Fields such as {{first name}} work here too.', true),
+          field('Who gets it', select(k + 'Audience', cur.Audience, audienceOptions())),
+          field('Send on', input(k + 'Send on', cur['Send on'], { type: 'date' }), 'Blank: the next 9 am run after approval.'),
           field('Template', tplSel, 'Fills a blank subject and email.')),
         h('div', { style: 'margin-top:14px' }, field('Email', draftEl, null, true)),
-        locked ? null : h('div', { class: 'mf', 'aria-label': 'Insert a field' }, h('span', { class: 'note' }, 'Insert:'), S.d.lists.mergeFields.map(function (m) { return h('button', { type: 'button', onclick: function () { insertField(m); } }, '{{' + m + '}}'); })),
-        locked ? null : h('details', { class: 'fold', style: 'margin-top:12px', open: str(cur.Notes) ? true : null }, h('summary', null, h('span', { class: 'note' }, 'Notes for the AI draft')),
+        h('div', { class: 'mf', 'aria-label': 'Insert a field' }, h('span', { class: 'note' }, 'Insert:'), S.d.lists.mergeFields.map(function (m) { return h('button', { type: 'button', onclick: function () { insertField(m); } }, '{{' + m + '}}'); })),
+        h('details', { class: 'fold', style: 'margin-top:12px', open: str(cur.Notes) ? true : null }, h('summary', null, h('span', { class: 'note' }, 'Notes for the AI draft')),
           field('Notes', area(k + 'Notes', cur.Notes, { placeholder: '- hotel block closes June 1\n- shirts ordered in March' }), 'Bullet points of what the email should say. The AI writes the email from them; you read and change it before saving.', true),
           h('div', { class: 'row', style: 'margin-top:8px' }, S.d.hasAI ? bAI : h('span', { class: 'note' }, 'The AI draft needs ANTHROPIC_API_KEY in the Apps Script settings.'))),
         h('div', { class: 'row', style: 'margin-top:16px' },
-          bPrev, isAdmin() ? bTest : null, h('span', { class: 'spacer' }),
-          isAdmin() && !sent && u && !approved ? bDiscard : null,
-          isAdmin() && !sent ? bSave : null,
-          isAdmin() && !sent && !approved ? bApprove : null,
-          isAdmin() && approved ? bUn : null,
-          isAdmin() && approved ? bSend : null),
-        dirty && u && !sent && isAdmin() ? h('div', { class: 'note', style: 'margin-top:8px;text-align:right' }, 'Unsaved changes. Save, then approve.') : null),
-      pv ? h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Preview'), h('span', { class: 'note' }, 'As the made-up Cousin Lewis household gets it'), h('div', { class: 'acts' }, h('span', { class: 'pill plain' }, plural(pv.count, 'address', 'addresses') + (pv.skipped ? ' · ' + pv.skipped + ' skipped' : '')))),
-        pv.problems && pv.problems.length ? h('ul', { class: 'problems' }, pv.problems.map(function (p) { return h('li', null, p); })) : null,
-        pv.subject ? h('p', { style: 'margin:10px 0 8px' }, h('span', { class: 'muted' }, 'Subject: '), pv.subject) : null,
-        pv.html ? h('iframe', { class: 'preview', sandbox: '', title: 'Email preview', srcdoc: '<!doctype html><meta charset="utf-8"><body style="margin:16px;background:#fff">' + pv.html }) : null) : null
-    ];
+          bPrev, bTest, h('span', { class: 'spacer' }),
+          isNew ? null : bCancel, bSave),
+        unsaved);
+    form.addEventListener('input', sync); form.addEventListener('change', sync);
+    return top.concat([form, shown ? previewCard(shown, { count: true }) : null]);
   }
   function templateEditor(key) {
     var isNew = key === 'new', t = isNew ? null : S.d.templates.filter(function (x) { return String(x._row) === key; })[0];
     if (!isNew && !t) return [header('Template not found', '', h('a', { class: 'btn', href: '#emails' }, '← Emails'))];
     var k = 'tpl:' + key + ':', reserved = t && S.d.lists.tplReserved.indexOf(t.Name) >= 0;
+    function changed() { return !t || ['Name', 'Subject', 'Body', 'Notes'].some(function (f) { return Object.prototype.hasOwnProperty.call(S.draft, k + f) && str(S.draft[k + f]) !== str(t[f]); }); }
+    var dirty = changed();
+    var pvKey = 'tpl:' + key, editing = isNew || reserved || (isAdmin() && (!!S.f['edit:' + pvKey] || dirty));
+    if (!isNew && !reserved && !editing) {
+      // A template opens as its preview, filled in for the made-up household; Edit opens the form.
+      autoPreview(pvKey, { update: { Subject: str(t.Subject), Draft: str(t.Body), Audience: '' } }, JSON.stringify([t.Subject, t.Body]));
+      var bEdit = h('button', { class: 'btn pri', type: 'button' }, '✎ Edit');
+      bEdit.addEventListener('click', function () { S.f['edit:' + pvKey] = true; render(); });
+      return [
+        header(t.Name, 'Pick it in an email’s Template box to start from these words.', h('a', { class: 'btn', href: '#emails' }, '← Emails')),
+        h('div', { class: 'card glass' }, h('dl', { class: 'kv' },
+            h('dt', null, 'Subject'), h('dd', null, str(t.Subject) || h('span', { class: 'faint' }, 'None')),
+            str(t.Notes) ? h('dt', null, 'Notes') : null, str(t.Notes) ? h('dd', null, str(t.Notes)) : null),
+          isAdmin() ? h('div', { class: 'row', style: 'margin-top:14px' }, bEdit) : null),
+        previewCard(S.preview[pvKey], { skip: ['Choose who gets it.'] })
+      ];
+    }
     var b = h('button', { class: 'btn pri', type: 'button' }, 'Save template');
     b.addEventListener('click', function () {
       var tp = { Name: val(k + 'Name', t ? t.Name : ''), Subject: val(k + 'Subject', t ? str(t.Subject) : ''), Body: val(k + 'Body', t ? str(t.Body) : ''), Notes: val(k + 'Notes', t ? str(t.Notes) : '') };
       if (t) { tp._row = t._row; tp.match = { Name: t.Name }; }
-      act(b, 'tplSave', { template: tp }, { patch: function (res) { upsert(S.d.templates, res.template); clearDraft(k); }, after: function (res) { location.replace('#emails/tpl/' + res.template._row); }, ok: 'Template saved.' });
+      act(b, 'tplSave', { template: tp }, { patch: function (res) { upsert(S.d.templates, res.template); clearDraft(k); delete S.f['edit:' + pvKey]; }, after: function (res) { location.replace('#emails/tpl/' + res.template._row); }, ok: 'Template saved.' });
+    });
+    var bBack = h('button', { class: 'btn ghost', type: 'button' }, dirty ? 'Cancel changes' : '← Back to preview');
+    bBack.addEventListener('click', function () {
+      var back = function () { clearDraft(k); delete S.f['edit:' + pvKey]; render(); };
+      if (changed()) ask('Cancel your changes?', 'The template goes back to what was last saved.', 'Cancel changes', 'badb').then(function (ok) { if (ok) back(); }); else back();
     });
     return [
       header(isNew ? 'New template' : t.Name, reserved ? 'This row words the registration email. Its Household ID, codes, link, fees and hotel lines are added by the script.' : 'Use {{fields}} for each family’s details.', h('a', { class: 'btn', href: '#emails' }, '← Emails')),
@@ -819,7 +899,7 @@
         reserved ? null : field('Subject', input(k + 'Subject', t ? str(t.Subject) : ''), null),
         field('Body', area(k + 'Body', t ? str(t.Body) : '', { class: 'in tall' }), reserved ? 'Leave blank to use the built-in wording.' : 'Fields: ' + S.d.lists.mergeFields.map(function (m) { return '{{' + m + '}}'; }).join(' '), true),
         field('Notes', input(k + 'Notes', t ? str(t.Notes) : ''), 'For the committee; never sent.', true)),
-        isAdmin() ? h('div', { class: 'row end', style: 'margin-top:12px' }, b) : null)
+        isAdmin() ? h('div', { class: 'row end', style: 'margin-top:12px' }, isNew || reserved ? null : bBack, b) : null)
     ];
   }
   function contactsView() {
