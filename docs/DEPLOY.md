@@ -6,11 +6,13 @@ The website deploys itself: a commit to `main` is live on GitHub Pages in about 
 
 1. Open the latest file: https://raw.githubusercontent.com/alexcentered/lewis-reunion-2027/main/apps-script/Code.gs, select all, copy.
 2. In the Sheet: Extensions → Apps Script. Click in `Code.gs`, select all, paste, Save.
-3. Deploy → **Manage deployments** → pencil icon → Version: **New version** → Deploy. Never "New deployment": that makes a new `/exec` URL and the site stops talking to the Sheet.
+3. Deploy → **Manage deployments** → pick the deployment described **LIVE SITE, always deploy here** (its ID ends in the same characters as the `/exec` URL in `config.js`) → pencil icon → Version: **New version** → Deploy. Never "New deployment": that makes a new `/exec` URL and the site stops talking to the Sheet. The project has a dozen older deployments, each described **OLD, not used by the site**; a new version put on one of those changes nothing the site sees (this happened on Dec 3, 2026). The GitHub Action keeps the LIVE SITE label when it deploys.
 
 There is no need to run `setup` any more. When a new `Code.gs` is deployed, it sets itself up the first time anyone opens the back office (or at the next hourly mail run): new tabs, columns, Config rows and triggers are added once. It tracks this with `SETUP_VERSION` in `Code.gs` and the `setupVersion` Script Property. Running `setup` from the editor still works and does no harm. If the automatic run fails (for example a change needs a new Google permission), it is logged in Executions and tried again every 10 minutes; run `setup` from the editor once to approve the permission.
 
 ## Automatically, from GitHub (set up once, about 10 minutes)
+
+Set up on Dec 3, 2026: both secrets exist, made from Alex's account (the owner of the Sheet and the script). The steps below are for redoing it, for example after the sign-in is revoked.
 
 After this, merging a change to `Code.gs` on `main` deploys it: the GitHub Action `.github/workflows/apps-script.yml` checks the file, pulls the project, replaces `Code.gs`, pushes it, makes a new version on the **same** deployment (the one in `config.js`), and wakes the backend so it sets itself up. Until the two secrets below exist, the Action only says "not set up yet" and does nothing.
 
@@ -26,7 +28,7 @@ After this, merging a change to `Code.gs` on `main` deploys it: the GitHub Actio
 4. **Add two repository secrets** on GitHub: the repo → Settings → Secrets and variables → Actions → New repository secret.
    - `CLASPRC_JSON`: the whole contents of `.clasprc.json`.
    - `APPS_SCRIPT_ID`: the Script ID.
-5. **Try it:** the repo → Actions → Deploy Apps Script → Run workflow. It should end green, and Manage deployments in the editor shows a new version described "GitHub" and a commit number.
+5. **Try it:** the repo → Actions → Deploy Apps Script → Run workflow. It should end green, and Manage deployments in the editor shows a new version described "LIVE SITE, always deploy here · GitHub" and a commit number.
 
 ### What the secret can do, and how to take it back
 
