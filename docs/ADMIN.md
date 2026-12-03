@@ -1,0 +1,76 @@
+# Back office runbook
+
+The back office is a private page at **https://lewisfamilyroots.com/admin/** where committee members do the routine jobs (confirming payments, fixing a household, writing and sending updates, answering requests, tracking money) without opening the Google Sheet. The Sheet is still the database and the safety net: everything the page does is a normal edit to a normal tab, and every change is written to the **Audit** tab.
+
+The page is not linked from the site and is marked noindex. It works on a phone.
+
+## Signing in
+
+1. Open https://lewisfamilyroots.com/admin/ and type your email.
+2. If that address is an active row on the **Admins** tab, a 6-digit code arrives within a minute (from `committee@lewisfamilyroots.com`; check spam). The page shows the same answer for any address, so it cannot be used to find out who is on the committee.
+3. Type the code. It works once, for 10 minutes. Five wrong tries throw it away; ask for a new one.
+4. You stay signed in on that device for 7 days. **Sign out** ends it at once.
+
+Limits: one code a minute and five an hour per address.
+
+## Who can get in: the Admins tab
+
+| Column | Meaning |
+|---|---|
+| `Name` | Shown in the page and written into Audit, `Confirmed by` and `Assigned to`. |
+| `Email` | The address the code goes to. |
+| `Level` | `Admin` (does everything) or `Viewer` (looks only: every button that changes something is hidden, and the server refuses it anyway). |
+| `Active` | Checkbox. Untick it and that person is signed out on their next click. |
+| `Last login` | Filled in by the server. |
+| `Notes` | The committee's. |
+
+`setup` makes the tab and adds the person who runs it as the first Admin. After that, add people from **Settings → Who can sign in** in the page or by typing a row on the tab. The page will not demote or deactivate the last active Admin.
+
+## What each screen does
+
+- **Dashboard**: households and people by age group, money expected, confirmed, waiting and still owed, payments waiting for a look, open requests, failed mail, scheduled updates, and the latest Audit lines.
+- **Payments**: "Needs a look" first (payments families reported that nobody has confirmed, with how many days they have waited). **Confirm** or **Not received** sends the household one receipt email, exactly as typing the Status in the Sheet does; untick **Email receipts** first to record the status without an email (`Receipt sent` then reads `not emailed (portal)`). **Record a payment** adds cash, a check, or anything a family did not report; pick the household from the search.
+- **Households**: search and filter (Owes, Paid in full, Opted out of mail, branch). A household's page shows contact details, the attendees with their age group and fee, payments, mail sent to them, and their change requests. **Save changes** writes the fields; the attendee editor rewrites Attendees, Adults, Children, Shirt sizes and Diet the way the website does, and the balance is recomputed. **Email a new private link** sends a fresh one; the old link and registration code stop working.
+- **Emails**: every committee update with its state (draft, approved, scheduled, sent N, skipped M). **+ New email** opens the composer: subject, who gets it (with a live count), Send on, template, the email, merge-field buttons, **Preview** (the email as the made-up Cousin Lewis household gets it), **Email me a test**, **Draft from notes with AI** (open "Notes for the AI draft" first; needs the optional key; the draft comes back into the box and nothing is saved until you press **Save draft**), **Approve**, and **Send now**. Editing an approved email takes its approval away. Templates and Contacts are under the same screen.
+- **Requests**: one inbox for the committee's own to-do items (website, wording, emails, money) and the change requests families send from **My Registration**. Set the status, assign it, and write a reply; **Save and email reply** sends it to the family.
+- **Money**: who holds what, spending against the budget, expenses, transfers, holders, and the "needs a look" list from the Money tab. Add or change an expense, transfer or holder; set a budget line.
+- **Mail log**: counts by status and the last 100 MailQueue rows (no message bodies). **Retry** puts a Failed row back in the queue; **Send queued mail now** runs the queue for up to a minute.
+- **Settings**: the Config values the committee changes (fees, payment dates, room block, payment handles, verifier, notifyCommittee, treasurerEmail, siteLive), **Who can sign in**, **Posts on the site** (show or hide a story, photo or listing), and the family link to copy. `familyCode`, `siteUrl`, `mailFrom` and `photoFolderId` stay Sheet-only on purpose.
+
+If someone edits the same row in the Sheet while the page is open, the page refuses the save with "That row has changed in the Sheet since this page loaded" instead of writing over it. Press **Reload**.
+
+## The Audit tab
+
+`When`, `Who`, `Level`, `Action`, `Target`, `Detail`. One row per change made through the page and one per sign-in. It never holds codes, sessions, tokens or message bodies. Do not edit it.
+
+## The Requests tab
+
+`ID` (`R-` and 8 characters), `Created`, `Source` (`committee` or `family`), `From`, `Household ID`, `Area` (Website, Emails, Registration, Money, Other), `Request`, `Status` (Open, In progress, Done, Won’t do), `Assigned to`, `Reply`, `Replied`, `Updated`.
+
+A family request comes from the "Ask the committee for a change" box on My Registration, behind the household's private link. A household can send five an hour. When Config `notifyCommittee` is `Yes`, the committee address gets an email about each one. The household sees its requests, their status and the reply on My Registration.
+
+## Deploying a change to the back office
+
+The page itself (`admin/`) goes live with a commit to `main`, like the rest of the site. Bump the `?v=` on `admin.css`, `admin-theme.js` and `admin.js` in `admin/index.html` when they change.
+
+The backend is `apps-script/Code.gs`:
+
+1. Extensions → Apps Script. Select all, paste the new file, Save.
+2. Run `setup` once from the function menu. It makes the Admins, Audit and Requests tabs, adds you as Admin, and adds nothing else twice. No new Google permissions are needed.
+3. Deploy → **Manage deployments** → pencil → Version **New version** → Deploy. Never "New deployment": that makes a new `/exec` URL and breaks `config.js`.
+4. Open the page, sign in, and add the rest of the committee under **Settings → Who can sign in**.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| No code arrives | Check spam. Check the address is on Admins with Active ticked. Look at the MailQueue tab for a row with Kind `admin`. Wait a minute before asking again (one code a minute). |
+| "Please sign in again" | The 7 days ran out, someone unticked Active, or you signed out on another tab. |
+| "Your access is view only" | Your Level is Viewer. An Admin can change it under Settings. |
+| "Lots of cousins at once!" | Another change was being saved. The page tries again twice by itself; if it still fails, wait a few seconds. |
+| "That row has changed in the Sheet" | Someone edited or sorted the tab. Press Reload. |
+| Page says "Not connected" | `config.js` has no `apiUrl`. |
+
+## Later: Google Sign-In
+
+Free and about an hour of work, with no new service (Supabase is not needed for this). Alex creates an OAuth Client ID (type Web) in Google Cloud Console with the origin `https://lewisfamilyroots.com`, consent screen External, scopes openid, email and profile only. That needs no verification review, no billing and no client secret. The client ID is public and goes in `config.js`. The page shows a "Sign in with Google" button; the backend checks Google's ID token (audience, verified email, expiry), matches the email on Admins, and issues the same 7-day session as the email code. Members without a Google address keep using the email code.

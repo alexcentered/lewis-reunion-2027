@@ -210,3 +210,33 @@ Checks for a committee update to every household. Do them after `setup` has been
 | **Draft** starts with `ERROR:` | The AI call failed; the text says why. Fix the key or credit, clear the cell, try again, or write the email by hand. |
 | Only some households got it today | Normal for a big list. Brevo allows about 300 a day; the hourly drain sends the rest tomorrow. |
 
+---
+
+# Back office
+
+Do these after the new `Code.gs` is pasted, `setup` has been run (it adds the **Admins**, **Audit** and **Requests** tabs) and the deployment has a new version. You need a phone and an inbox you can read.
+
+**Sign in**
+- [ ] Sheet → **Admins**: your row is there with Level `Admin` and **Active** ticked (`setup` adds whoever runs it).
+- [ ] Open https://lewisfamilyroots.com/admin/ on your phone. Type your email, **Email me a code**. Within a minute a 6-digit code arrives from `committee@lewisfamilyroots.com`.
+- [ ] Type a wrong code: "That code is not right". Type the right one: the Dashboard opens with your name at the top.
+- [ ] Try an address that is not on Admins: the page says the same "If that address is on the committee list..." and no email arrives.
+- [ ] Sheet → **Audit**: a `Signed in` row with your name. No code anywhere on the tab.
+
+**A payment**
+- [ ] On the website, open your test household's private link and report a $1 payment on My Registration.
+- [ ] Back office → **Payments** (Reload if it was already open): the $1 is under "Needs a look". Press **Confirm**, then **Confirm** in the box.
+- [ ] One "Payment confirmed" email reaches the household. Sheet → **Payments**: Status `Confirmed`, **Confirmed by** your name, **Receipt sent** filled. **Audit** has `Payment Confirmed`.
+- [ ] Press **Not received** on the same payment, then **Confirm** again: one more email each time, never two for the same change.
+
+**A change request**
+- [ ] My Registration → "Ask the committee for a change": type a test request and **Send to the committee**. It shows under the box as **Sent**.
+- [ ] Back office → **Requests**: it is there with your household. Write a reply, **Save and email reply**. The reply email arrives, and after a reload My Registration shows the reply and **Done** (once you set Status to Done).
+
+**An update**
+- [ ] **Emails → + New email**: Subject `Back office test`, who gets it `test`, a short email. **Preview** shows it as Cousin Lewis gets it. **Save draft**, **Approve**, **Send now**. The proof reaches the Config `email`; the Updates tab row has **Sent at** and **Sent** `1`.
+
+**A Viewer**
+- [ ] Settings → **Who can sign in**: add a second address you can read as **Viewer**. Sign in with it in a private window: every screen opens, and there are no Confirm, Save or Send buttons.
+- [ ] Untick its **Active** box on the Admins tab. Its next click in the back office goes back to the sign-in.
+
