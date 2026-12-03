@@ -80,7 +80,7 @@ jobs:
 
       - name: New version on the same deployment
         if: steps.gate.outputs.ready == 'yes'
-        run: npx clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+        run: npx clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "LIVE SITE, always deploy here · GitHub ${GITHUB_SHA::7}"
 
       - name: Wake the backend so it sets itself up
         if: steps.gate.outputs.ready == 'yes'
