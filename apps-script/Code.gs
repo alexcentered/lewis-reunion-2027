@@ -397,7 +397,7 @@ function report_(p, cfg) {
   sh.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : ''));
   sh.getRange(sh.getLastRow(), H.col['Date sent'] + 1).setNumberFormat('@').setValue(data['Date sent']);
   recompute_();
-  return { ok: true, mine: mineData_(rowAt_(sheet_(TAB.reg), headers_(sheet_(TAB.reg)), found.index), cfg) };
+  return { ok: true, mine: mineData_(row, cfg) };
 }
 
 /** Saves a story, tribute, listing or photo. Runs inside the script lock, so retries line up one at a time. */
@@ -1332,8 +1332,17 @@ function mineData_(row, cfg) {
       due: row.Due === '' ? null : Number(row.Due), confirmed: Number(row.Confirmed) || 0, awaiting: Number(row.Awaiting) || 0,
       balance: row.Balance === '' ? null : Number(row.Balance), status: str_(row.Status) || 'Registered'
     },
-    payments: pays
+    payments: pays,
+    requests: familyRequests_(row['Household ID'])
   };
+}
+
+/** The household's own change requests (Source family), newest first, for My Registration: what they asked, where it stands, the reply. */
+function familyRequests_(id) {
+  if (!id || !SpreadsheetApp.getActive().getSheetByName(TAB.requests)) return [];
+  return rows_(TAB.requests).filter(r => r.ID && str_(r['Household ID']) === str_(id) && str_(r.Source) === 'family').map(r => ({
+    created: iso_(r.Created), request: str_(r.Request), status: str_(r.Status) || 'Open', reply: str_(r.Reply), replied: iso_(r.Replied)
+  })).reverse().slice(0, 20);
 }
 
 /**
@@ -2572,7 +2581,7 @@ function adminLoad_(cfg, me) {
       audiences: UPDATE_AUDIENCES.filter(a => a !== 'test').concat(['test']), branches: branches, mergeFields: Object.keys(MERGE_FIELDS), householdFields: HOUSEHOLD_FIELDS,
       payMethods: PAY_METHODS, payStatuses: PAY_STATUSES, expenseStatuses: EXPENSE_STATUSES, requestAreas: REQUEST_AREAS, requestStatuses: REQUEST_STATUSES,
       levels: ADMIN_LEVELS, cfgKeys: ADMIN_CFG_KEYS, regFields: ADMIN_REG_FIELDS, notes: CONFIG_NOTES,
-      bands: FEE_BANDS.map(b => ({ key: b.key, label: b.label, short: b.short, fee: num_(cfg[b.cfg]) })), days: DAY_LABELS,
+      bands: FEE_BANDS.map(b => ({ key: b.key, label: b.label, short: b.short, min: b.min, fee: num_(cfg[b.cfg]) })), days: DAY_LABELS,
       tplReserved: [TPL_REG_THANKS, TPL_REG_NEXT]
     }
   };
@@ -3015,7 +3024,7 @@ function familyRequest_(p, cfg) {
         key: 'reqnote:' + out.ID, kind: 'request', householdId: id }, cfg);
     } catch (err) { console.warn('request note failed'); }
   }
-  return { ok: true, message: 'Sent to the committee. They will reply by email.' };
+  return { ok: true, message: 'Sent to the committee. They will reply by email.', mine: mineData_(row, cfg) };
 }
 
 /* ---------- money ---------- */

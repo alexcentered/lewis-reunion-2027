@@ -595,6 +595,11 @@ function renderMe(){
     const pill = p.status === 'Confirmed' ? `<span class="pill ok">Confirmed${p.confirmedOn ? ' ' + esc(fmtDate(p.confirmedOn)) : ''}</span>` : p.status === 'Not received' ? '<span class="pill bad">Not received yet. Contact the committee</span>' : '<span class="pill info">Awaiting confirmation</span>';
     return `<div class="pay-line"><div><b class="num">${money(p.amount)}</b> <span class="hint">${esc(p.method)}${p.date ? ' · sent ' + esc(fmtDate(p.date)) : ''}${p.ref ? ' · #' + esc(p.ref) : ''}</span></div>${pill}</div>`;
   }).join('') : '<p class="empty">No payments reported yet.</p>';
+  const reqs = m.requests || [], rb = $('#meRequests');
+  if (rb) rb.innerHTML = reqs.map(q => {
+    const pill = q.status === 'Done' ? '<span class="pill ok">Done</span>' : q.status === 'Won’t do' ? '<span class="pill">Closed</span>' : q.status === 'In progress' ? '<span class="pill info">In progress</span>' : '<span class="pill warn">Sent</span>';
+    return `<div class="pay-line"><div><span class="hint">${q.created ? esc(fmtDate(q.created)) + ' · ' : ''}</span>${esc(q.request)}${q.reply ? `<br><span class="hint">Committee: ${esc(q.reply)}</span>` : ''}</div>${pill}</div>`;
+  }).join('');
 }
 $('#pDate').value = new Date().toISOString().slice(0, 10);
 $('#payBtn').addEventListener('click', async () => {
@@ -608,6 +613,19 @@ $('#payBtn').addEventListener('click', async () => {
     else { S.mine = res.mine; renderMe(); ['#pAmount', '#pRef', '#pNote'].forEach(s => $(s).value = ''); say(msg, 'Reported. It shows as confirmed once the committee sees it arrive.', true); }
   } catch (err) { say(msg, err && err.code === 'timeout' ? PAY_SLOW : failText(err), false); }
   $('#payBtn').disabled = false;
+});
+/* A change the family cannot make on the form goes to the committee's Requests inbox (the back office). */
+$('#reqBtn').addEventListener('click', async () => {
+  const msg = $('#reqMsg'), text = $('#reqText').value.trim();
+  if (!S.mine){ say(msg, 'Open your registration first, then send your request.', false); return; }
+  if (text.length < 5){ say(msg, 'Tell the committee what you would like changed.', false); return; }
+  $('#reqBtn').disabled = true; say(msg, 'Sending…', true);
+  try {
+    const res = await api('request', { token: S.token, request: text });
+    if (!res.ok) say(msg, res.message || 'That did not send.', false);
+    else { if (res.mine){ S.mine = res.mine; renderMe(); } $('#reqText').value = ''; say(msg, res.message || 'Sent to the committee.', true); }
+  } catch (err) { say(msg, failText(err), false); }
+  $('#reqBtn').disabled = false;
 });
 $('#lostBtn').addEventListener('click', async () => {
   const msg = $('#lostMsg'), email = $('#lostEmail').value.trim();
