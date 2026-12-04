@@ -65,6 +65,7 @@ const CONFIG_DEFAULTS = {
   feeInfant: '',                                // fee for ages 3 and under; 0 = free
   firstPayment: '',                             // payment plan: first payment due (yyyy-mm-dd); blank = no plan (planSteps_)
   secondPayment: '',                            // payment plan: second payment due; the balance is due on deadline
+  familyCodeAlso: '',                           // more family codes that also open the family pages (comma-separated); links still use familyCode
   googleClientId: ''                            // back office "Sign in with Google": the OAuth Client ID (public); blank = email code only
 };
 const CONFIG_NOTES = {
@@ -73,6 +74,7 @@ const CONFIG_NOTES = {
   treasurerEmail: 'Gets the money report every Monday morning; blank = no report',
   feeYouth: 'Fee for ages 16 to 22 at the reunion (feeAdult is 23 and older, feeChild 4 to 15)',
   feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free',
+  familyCodeAlso: 'Other family codes that also work when typed or in a link, separated by commas (any capitals). Links and emails still use familyCode. Blank = only familyCode',
   googleClientId: 'Back office: the Google OAuth Client ID (ends in .apps.googleusercontent.com). Blank = sign in by email code only',
   firstPayment: 'Payment plan: first payment due (helps secure the venues). Blank = no payment plan in the emails',
   secondPayment: 'Payment plan: second payment due. The balance is due on the deadline row'
@@ -2227,9 +2229,14 @@ function existingPhotoFolder_(cfg) {
   try { return DriveApp.getFolderById(id); } catch (err) { return null; }
 }
 
+/** The family code check. Capitals never matter. familyCode is the code links are built with; familyCodeAlso lists more
+    codes (comma-separated) that open the same pages, e.g. a shorter one people remember. */
 function codeOk_(code, cfg) {
-  const want = String(cfg.familyCode || '').trim().toLowerCase();
-  return !!want && String(code || '').trim().toLowerCase() === want;
+  const got = String(code || '').trim().toLowerCase();
+  if (!got) return false;
+  const ok = [cfg.familyCode].concat(String(cfg.familyCodeAlso || '').split(','))
+    .map(c => String(c || '').trim().toLowerCase()).filter(Boolean);
+  return ok.indexOf(got) >= 0;
 }
 
 function sheet_(name) {
@@ -2378,7 +2385,7 @@ const ADMIN_BAD_CODE = { ok: false, error: 'login', message: 'That code is not r
 /* Registrations columns the portal may change. Attendees have their own op (regAttendees) because they decide the fee. */
 const ADMIN_REG_FIELDS = ['First', 'Middle', 'Last', 'Preferred', 'Email', 'Phone', 'City', 'State', 'Branch', 'Parents', 'Grandparent', 'Spouse',
   'Arrive', 'Depart', 'Lodging', 'Needs', 'Show on list', REG_OPTOUT];
-/* Config rows the portal may change. familyCode, siteUrl, mailFrom and photoFolderId stay Sheet-only: a slip there retires
+/* Config rows the portal may change. familyCode, familyCodeAlso, siteUrl, mailFrom and photoFolderId stay Sheet-only: a slip there retires
    every family link or stops all mail. */
 const ADMIN_CFG_KEYS = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant', 'deadline', 'firstPayment', 'secondPayment', 'roomBlock',
   'zelle', 'cashapp', 'venmo', 'paypal', 'verifier', 'notifyCommittee', 'treasurerEmail', 'siteLive'];
