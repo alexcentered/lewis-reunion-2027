@@ -21,7 +21,8 @@ Working on the code? Start with **[AGENTS.md](AGENTS.md)**: architecture, every 
 ### Privacy
 
 - **Public, no code needed:** dates, schedule, hotel, venues, things to do in Fresno and the FAQ.
-- **Family code needed:** the family tree, the "Who's coming" list, stories, photos, the marketplace and registration. The code is built into the link the committee shares (`?c=…`), so relatives just tap the link. The code is set on the Sheet's **Config** tab (`familyCode`). Capitals do not matter. The `familyCodeAlso` row can list other codes that work too, separated by commas. Change `familyCode` to retire an old link.
+- **Registration:** open to anyone with the website address while the Config row `openRegistration` is `Yes` (the default; also under Settings in the back office). Set it to `No` and registering needs the family code again. Either way, the family link and the QR codes made from it keep working: they still carry the code, so they open the family pages too.
+- **Family code needed:** the family tree, the "Who's coming" list, stories, photos and the marketplace (and registration while `openRegistration` is `No`). The code is built into the link the committee shares (`?c=…`), so relatives just tap the link. The code is set on the Sheet's **Config** tab (`familyCode`). Capitals do not matter. The `familyCodeAlso` row can list other codes that work too, separated by commas. Change `familyCode` to retire an old link.
 - **Private to the household and the committee:** contact details, attendees and payments. Each household gets a private edit link by email. Only a SHA-256 hash of that link's token is stored.
 - **Payments:** a reported payment never lowers the balance. It counts only after the committee sets its **Status** to `Confirmed` on the **Payments** tab.
 

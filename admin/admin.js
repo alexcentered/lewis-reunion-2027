@@ -1018,7 +1018,7 @@
     ['Ways to pay', [['zelle', 'Zelle'], ['cashapp', 'Cash App'], ['venmo', 'Venmo'], ['paypal', 'PayPal'], ['verifier', 'Who confirms payments']], 'Shown on My Registration and in the registration email.'],
     ['Hotel', [['roomBlock', 'Room block note']], 'Under the group-rate codes on the site and in the registration email.'],
     ['Mail', [['notifyCommittee', 'Email the committee about each registration and request'], ['treasurerEmail', 'Treasurer (money report every Monday)']], null],
-    ['Website', [['siteLive', 'Private links in email (site is live)']], 'Yes: registration emails carry each household’s private link. No: a plain receipt.']
+    ['Website', [['siteLive', 'Private links in email (site is live)'], ['openRegistration', 'Register without the family code']], 'Private links, Yes: registration emails carry each household’s private link; No: a plain receipt. Register without the family code, Yes: anyone with the website address can register; No: registering needs the family code. Family links and QR codes work either way.']
   ];
   function viewSettings() {
     var cfg = S.d.cfg, admin = isAdmin();
@@ -1040,13 +1040,13 @@
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied.'); }, function () { toast('Select the link and copy it.', true); });
   }
   function cfgField(key, label, value) {
-    var k = 'cfg:' + key, yn = key === 'siteLive' || key === 'notifyCommittee', dateK = /deadline|Payment$/.test(key);
+    var k = 'cfg:' + key, yn = key === 'siteLive' || key === 'notifyCommittee' || key === 'openRegistration', dateK = /deadline|Payment$/.test(key);
     var el = yn ? select(k, yes(value) ? 'Yes' : 'No', ['Yes', 'No']) : input(k, str(value), { type: dateK ? 'date' : key === 'treasurerEmail' ? 'email' : 'text', inputmode: /^fee/.test(key) ? 'decimal' : null });
     var b = h('button', { class: 'btn sm', type: 'button' }, 'Save');
     b.addEventListener('click', function () {
       var v = val(k, yn ? (yes(value) ? 'Yes' : 'No') : str(value));
       var doIt = function () { act(b, 'cfgSet', { key: key, value: v }, { patch: function (res) { S.d.cfg[key] = res.value; delete S.draft[k]; if (/^fee/.test(key)) bands().forEach(function (bd) { if ({ a23: 'feeAdult', y16: 'feeYouth', c4: 'feeChild', i0: 'feeInfant' }[bd.key] === key) bd.fee = num(res.value); }); }, ok: label + ' saved.' }); };
-      if (key === 'siteLive' || /^fee/.test(key)) ask('Change ' + label + '?', key === 'siteLive' ? 'This changes what every new registration email says.' : 'Every household’s total and balance is worked out again.', 'Change').then(function (ok) { if (ok) doIt(); }); else doIt();
+      if (key === 'siteLive' || key === 'openRegistration' || /^fee/.test(key)) ask('Change ' + label + '?', key === 'siteLive' ? 'This changes what every new registration email says.' : key === 'openRegistration' ? (v === 'Yes' ? 'Anyone with the website address will be able to register. The family pages still need the family code.' : 'Registering will need the family code again. Family links and QR codes keep working.') : 'Every household’s total and balance is worked out again.', 'Change').then(function (ok) { if (ok) doIt(); }); else doIt();
     });
     return h('div', { class: 'row', style: 'align-items:flex-end' }, h('div', { style: 'flex:1;min-width:0' }, field(label, el)), isAdmin() ? b : null);
   }

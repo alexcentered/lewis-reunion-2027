@@ -35,7 +35,7 @@ Limits: one code a minute and five an hour per address.
 - **Requests**: one inbox for the committee's own to-do items (website, wording, emails, money) and the change requests families send from **My Registration**. Set the status, assign it, and write a reply; **Save and email reply** sends it to the family.
 - **Money**: who holds what, spending against the budget, expenses, transfers, holders, and the "needs a look" list from the Money tab. Add or change an expense, transfer or holder; set a budget line.
 - **Mail log**: counts by status and the last 100 MailQueue rows (no message bodies). **Retry** puts a Failed row back in the queue; **Send queued mail now** runs the queue for up to a minute.
-- **Settings**: the Config values the committee changes (fees, payment dates, room block, payment handles, verifier, notifyCommittee, treasurerEmail, siteLive), **Who can sign in**, **Posts on the site** (show or hide a story, photo or listing), and the family link to copy. `familyCode`, `familyCodeAlso`, `siteUrl`, `mailFrom` and `photoFolderId` stay Sheet-only on purpose.
+- **Settings**: the Config values the committee changes (fees, payment dates, room block, payment handles, verifier, notifyCommittee, treasurerEmail, siteLive, openRegistration: Yes lets anyone register without the family code), **Who can sign in**, **Posts on the site** (show or hide a story, photo or listing), and the family link to copy. `familyCode`, `familyCodeAlso`, `siteUrl`, `mailFrom` and `photoFolderId` stay Sheet-only on purpose.
 
 If someone edits the same row in the Sheet while the page is open, the page refuses the save with "That row has changed in the Sheet since this page loaded" instead of writing over it. Press **Reload**.
 

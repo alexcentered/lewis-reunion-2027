@@ -14,6 +14,8 @@ The page is not linked from the site and search engines are asked not to list it
 
 Without a family code the page still works, but the link and the QR code are the public address, and the messages tell people to ask the committee for the code.
 
+While Config `openRegistration` is `Yes`, registering needs no family code, so the public address and its QR code are enough to register. The family link and its QR code still work the same and also open the family pages. Turning `openRegistration` off or on never changes a printed QR code; only changing `familyCode` retires the family-link ones.
+
 ## Rules of the road
 
 - **Family only.** The family link, the QR code made from it and the flyer that prints the code let anyone register and read the family pages. Send them by text, email or hand. Do not post them on a public page or a public social media post.
