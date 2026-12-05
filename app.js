@@ -121,7 +121,7 @@ async function api(action, payload, opt){
     let data;
     try { data = await res.json(); }
     catch (e) { throw Object.assign(new Error('bad answer'), { code: ctl && ctl.signal.aborted ? 'timeout' : 'network' }); }
-    if (data && data.error === 'code'){ S.codeBad = true; renderGates(); }
+    if (data && data.error === 'code' && S.code){ S.codeBad = true; renderGates(); }   // no code sent: nothing was typed wrong
     return data;
   } finally { clearTimeout(timer); }
 }
@@ -166,6 +166,9 @@ $$('.subnav button').forEach(b => b.addEventListener('click', () => {
 
 /* ---------- family-code gate ---------- */
 const hasFamily = () => !!S.family;
+/* Open registration (Config openRegistration, sent with the public info): the Register form needs no family code. The other
+   gates stay. A family link or QR code still brings its code in, and that still opens the family pages. */
+const regOpen = () => hasFamily() || !!(S.info && S.info.openRegistration);
 /* Who to ask for the family code. The committee address comes with the public info, so it may arrive a moment after the gate is drawn. */
 function gateContact(){
   const e = S.info && S.info.email;
@@ -175,8 +178,9 @@ function fillGateContact(){ $$('[data-gate-contact]').forEach(el => { el.innerHT
 function renderGates(){
   const show = !hasFamily();
   $$('[data-gate]').forEach((g, i) => {
-    g.hidden = !show;
-    if (!show) return;
+    const gated = show && !(regOpen() && g.closest('[data-view="register"]'));
+    g.hidden = !gated;
+    if (!gated) return;
     if (S.loadingFamily){ g.innerHTML = `<h3>Opening the family pages…</h3><p class="hint">One moment while we check your family code.</p>`; return; }
     /* The code is on this device but the server did not answer: say that, rather than asking for a code they already have. */
     if (S.code && S.familyErr && !S.codeBad){
@@ -190,7 +194,7 @@ function renderGates(){
       <p class="hint" style="margin:4px 0 0" data-gate-contact>${gateContact()}</p>
       <p class="hint" style="margin:8px 0 0">Have a registration code too? Enter it on <a href="#me">My Registration</a>.</p>`;
   });
-  $('#regForm').hidden = show;
+  $('#regForm').hidden = !regOpen();
   $('.subnav').hidden = show;
   $$('[data-subview]').forEach(d => { if (show) d.hidden = true; });
   if (!show){ const on = $('.subnav [aria-pressed="true"]'); $$('[data-subview]').forEach(d => d.hidden = d.dataset.subview !== (on ? on.dataset.sub : 'tree')); }
@@ -280,16 +284,23 @@ function linesFrom(branches){
   branches.forEach(b => { (by[b.line] = by[b.line] || { line: b.line, founders: b.founders, kids: [] }).kids.push(b.child); });
   return Object.values(by);
 }
-function renderFamily(){
-  const F = S.family;
-  if (!F){ $('#lines').innerHTML = ''; $('#names').innerHTML = ''; $('#meet').hidden = true; $('#roll').innerHTML = ''; ['stories','memoriam','veterans','directory','photos','market'].forEach(n => $('#list-' + n).innerHTML = ''); renderStrip([]); renderCounts(); return; }
-  const L = linesFrom(F.branches || []);
-  $('#lines').innerHTML = L.map(x => `<div class="card line"><div class="kicker">${esc(x.line)} line</div><h3>The ${esc(x.line === 'Lewis' ? 'Lewises' : x.line + 's')}</h3><p class="f">Descended from ${esc(x.founders)} and their children:</p><ol class="kids">${x.kids.map((k, i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span><span>${esc(k)}</span></li>`).join('')}</ol></div>`).join('');
+/* The Register branch list: from the family data, or from the public info when registration is open without the code. */
+function renderBranches(){
+  const src = (S.family && S.family.branches && S.family.branches.length) ? S.family.branches : ((S.info && S.info.branches) || []);
   const sel = $('#fBranch'), cur = sel.value;
-  const offered = REG_LINES ? L.filter(x => REG_LINES.includes(x.line)) : L;   // the Register list; the cards above show every line
+  if (!src.length && !regOpen()) return;
+  const L = linesFrom(src);
+  const offered = REG_LINES ? L.filter(x => REG_LINES.includes(x.line)) : L;   // the Register list; the Our Family cards show every line
   sel.innerHTML = '<option value="">Choose your branch</option>' + offered.map(x => `<optgroup label="${esc(x.line)} line: children of ${esc(x.founders)}">${x.kids.map(k => `<option value="${esc(x.line + ': ' + k)}">${esc(k)}</option>`).join('')}</optgroup>`).join('') +
     '<optgroup label="Other">' + (offered.length > 1 ? '<option value="Both lines">Both lines</option>' : '') + '<option value="Married into the family">Married into the family</option><option value="Not sure yet">Not sure yet</option></optgroup>';
   if (cur) sel.value = cur; else if (S.mine) sel.value = S.mine.reg.branch || '';
+}
+function renderFamily(){
+  const F = S.family;
+  if (!F){ renderBranches(); $('#lines').innerHTML = ''; $('#names').innerHTML = ''; $('#meet').hidden = true; $('#roll').innerHTML = ''; ['stories','memoriam','veterans','directory','photos','market'].forEach(n => $('#list-' + n).innerHTML = ''); renderStrip([]); renderCounts(); return; }
+  const L = linesFrom(F.branches || []);
+  renderBranches();
+  $('#lines').innerHTML = L.map(x => `<div class="card line"><div class="kicker">${esc(x.line)} line</div><h3>The ${esc(x.line === 'Lewis' ? 'Lewises' : x.line + 's')}</h3><p class="f">Descended from ${esc(x.founders)} and their children:</p><ol class="kids">${x.kids.map((k, i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span><span>${esc(k)}</span></li>`).join('')}</ol></div>`).join('');
   const MEET = 'Where the two lines meet';
   const meet = (F.names || []).find(n => n.name === MEET);
   $('#meet').hidden = !meet;
@@ -435,7 +446,7 @@ function markMissing(sels){
 }));
 let lostTry = '';   // the email of a registration whose answer never came back: the retry may find it already saved
 function say(el, text, ok){ el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; }
-function privateLink(){ return location.origin + location.pathname + '?c=' + encodeURIComponent(S.code) + '&t=' + encodeURIComponent(S.token) + '#me'; }
+function privateLink(){ return location.origin + location.pathname + '?' + (S.code ? 'c=' + encodeURIComponent(S.code) + '&' : '') + 't=' + encodeURIComponent(S.token) + '#me'; }   // no code: registered with open registration
 /* The registration code is printed in groups of 4, the same way the email shows it. */
 function groupCode(t){ return String(t || '').replace(/(.{4})/g, '$1 ').trim(); }
 /* Copy to the clipboard from a button; the clipboard can be unavailable (http, old browsers), so say what to do instead. */
@@ -522,13 +533,14 @@ $('#regForm').addEventListener('submit', async e => {
     S.mine = res.mine; fillReg(S.mine.reg); renderMe();
     say(msg, was ? 'Saved.' : 'You are registered.', true);
     if (!was){
-      const d = $('#regDone'); d.hidden = false;
+      const d = $('#regDone'), showCode = hasFamily() && !!S.code; d.hidden = false;   // registered without the code: it is only in the email
       d.innerHTML = `<h3>You're registered. Welcome home.</h3><p class="hint">${WORDS.doneText ? esc(WORDS.doneText).split('[their email]').join(esc(r.email)) : 'We emailed your private link to ' + esc(r.email) + '. Use it to come back, change your registration and report payments. This device will remember you too.'}</p><div class="linkbox">${esc(privateLink())}</div><div class="row"><button type="button" class="btn quiet sm" id="copyLink">Copy my link</button><a class="btn sm" href="#me">Go to My Registration</a></div>
-        <p class="hint" style="margin-top:18px">If the link does not open, type these two codes on <a href="#me">My Registration</a>. They are in your email too.</p>
-        <div class="row" style="margin-top:8px"><span class="hint" style="min-width:140px">Family code</span><b class="num" style="font-weight:500">${esc(S.code)}</b><button type="button" class="btn quiet sm" id="copyCode">Copy</button></div>
+        ${showCode ? `<p class="hint" style="margin-top:18px">If the link does not open, type these two codes on <a href="#me">My Registration</a>. They are in your email too.</p>
+        <div class="row" style="margin-top:8px"><span class="hint" style="min-width:140px">Family code</span><b class="num" style="font-weight:500">${esc(S.code)}</b><button type="button" class="btn quiet sm" id="copyCode">Copy</button></div>`
+        : `<p class="hint" style="margin-top:18px">If the link does not open, type the family code and the registration code from your email on <a href="#me">My Registration</a>.</p>`}
         <div class="row" style="margin-top:8px"><span class="hint" style="min-width:140px">Registration code</span><b class="num" style="font-weight:500;word-break:break-all">${esc(groupCode(S.token))}</b><button type="button" class="btn quiet sm" id="copyToken">Copy</button></div>`;
       copyBtn($('#copyLink'), privateLink(), 'Select the link above to copy it');
-      copyBtn($('#copyCode'), S.code, 'Select the text to copy it');
+      if (showCode) copyBtn($('#copyCode'), S.code, 'Select the text to copy it');
       copyBtn($('#copyToken'), groupCode(S.token), 'Select the text to copy it');
       d.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     }
@@ -634,12 +646,12 @@ $('#lostBtn').addEventListener('click', async () => {
   if (S.codeBad){ S.code = ''; renderMeEntry(); }   // a refused code in memory must not be sent again in place of the one typed now
   const typed = $('#meCode') ? $('#meCode').value.trim().toLowerCase() : '', hadCode = !!S.code;
   if (!S.code && typed) S.code = typed;
-  if (!S.code){ say(msg, 'Type the family code in the box above first, or open the link the committee sent you, so we know you are family.', false); if ($('#meCode')) $('#meCode').focus(); return; }
+  if (!S.code && !regOpen()){ say(msg, 'Type the family code in the box above first, or open the link the committee sent you, so we know you are family.', false); if ($('#meCode')) $('#meCode').focus(); return; }
   $('#lostBtn').disabled = true;
   try {
     const res = await api('resend', { email });
     if (res && res.error === 'code'){ S.code = ''; renderMeEntry(); say(msg, 'That family code is not right. Type it in the Family code box above, as it is in the message the committee sent you.', false); if ($('#meCode')) $('#meCode').focus(); }
-    else { say(msg, res.message || 'Check your inbox.', !!res.ok); if (res.ok && !hadCode){ store.set('lr-code', S.code); loadFamily(true); } }
+    else { say(msg, res.message || 'Check your inbox.', !!res.ok); if (res.ok && !hadCode && S.code){ store.set('lr-code', S.code); loadFamily(true); } }
   } catch (err) { if (!hadCode) S.code = ''; say(msg, failText(err), false); }
   $('#lostBtn').disabled = false;
 });
@@ -915,7 +927,11 @@ $$('[data-add]').forEach(btn => btn.addEventListener('click', async () => {
 async function loadInfo(){
   if (EMB){ S.info = { ...S.info, ...(EMB.info || {}) }; renderInfo(); return; }
   if (!API) return;
-  try { const res = await fetch(API + '?action=info'); const d = await res.json(); if (d.ok){ S.info = { ...S.info, ...d.info }; renderInfo(); fillGateContact(); } } catch (e) {}
+  try { const res = await fetch(API + '?action=info'); const d = await res.json(); if (d.ok){
+    S.info = { ...S.info, ...d.info }; renderInfo(); fillGateContact(); renderGates(); renderBranches();
+    /* Registered without the family code: this device has the household's private token but no code. Open registration lets it in. */
+    if (S.info.openRegistration && !S.code && S.token && !S.mine && !S.mineLoading) loadMine();
+  } } catch (e) {}
 }
 async function loadFamily(quiet){
   if (EMB){

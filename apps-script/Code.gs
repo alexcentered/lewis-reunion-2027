@@ -66,6 +66,7 @@ const CONFIG_DEFAULTS = {
   firstPayment: '',                             // payment plan: first payment due (yyyy-mm-dd); blank = no plan (planSteps_)
   secondPayment: '',                            // payment plan: second payment due; the balance is due on deadline
   familyCodeAlso: '',                           // more family codes that also open the family pages (comma-separated); links still use familyCode
+  openRegistration: 'Yes',                      // Yes = anyone can register without the family code (regOpen_); No = the family code is needed, as before
   googleClientId: ''                            // back office "Sign in with Google": the OAuth Client ID (public); blank = email code only
 };
 const CONFIG_NOTES = {
@@ -75,6 +76,7 @@ const CONFIG_NOTES = {
   feeYouth: 'Fee for ages 16 to 22 at the reunion (feeAdult is 23 and older, feeChild 4 to 15)',
   feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free',
   familyCodeAlso: 'Other family codes that also work when typed or in a link, separated by commas (any capitals). Links and emails still use familyCode. Blank = only familyCode',
+  openRegistration: 'Yes = anyone with the website address can register, no family code needed. No = registering needs the family code. The family pages always need it; family links and QR codes work either way',
   googleClientId: 'Back office: the Google OAuth Client ID (ends in .apps.googleusercontent.com). Blank = sign in by email code only',
   firstPayment: 'Payment plan: first payment due (helps secure the venues). Blank = no payment plan in the emails',
   secondPayment: 'Payment plan: second payment due. The balance is due on the deadline row'
@@ -188,7 +190,7 @@ function doGet(e) {
    ?action=signup&c=<family code>&d=<registration as base64url JSON>. The row is written and a confirmation page is shown. */
 function signup_(p) {
   const cfg = config_();
-  if (!codeOk_(p.c, cfg)) return page_('This link is not valid', '<p>Please open the registration page from the link the reunion committee sent you, and try again.</p>');
+  if (!regOpen_(cfg) && !codeOk_(p.c, cfg)) return page_('This link is not valid', '<p>Please open the registration page from the link the reunion committee sent you, and try again.</p>');
   let reg;
   try { reg = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(String(p.d || ''))).getDataAsString('UTF-8')); }
   catch (err) { return page_('Something went wrong', '<p>Your registration did not come through. Please go back to the registration page and press Send again.</p>'); }
@@ -244,6 +246,17 @@ function handle_(p) {
     if (action === 'adminGoogle') return out_(locked_(() => adminGoogle_(p, cfg)));
     if (action === 'adminLogout') return out_(adminLogout_(p));
     if (action === 'admin') return out_(adminHandle_(p, cfg));
+    // Open registration (Config openRegistration): a household can register, and then see and use its own registration by its
+    // private token, without the family code. A code sent anyway is ignored here; the family pages below still need one.
+    if (REG_OPEN_ACTIONS.indexOf(action) >= 0 && regOpen_(cfg) && !codeOk_(p.code, cfg)) {
+      switch (action) {
+        case 'register': return out_(locked_(() => register_(p, cfg)));
+        case 'mine': return out_(mine_(p, cfg));
+        case 'report': return out_(locked_(() => report_(p, cfg)));
+        case 'resend': return out_(locked_(() => resend_(p, cfg)));
+        case 'request': return out_(locked_(() => familyRequest_(p, cfg)));
+      }
+    }
     if (!codeOk_(p.code, cfg)) return out_({ ok: false, error: 'code', message: 'That family code is not right. Please use the link the committee sent you.' });
     switch (action) {
       case 'family': return out_(familyData_(cfg));
@@ -266,7 +279,11 @@ function handle_(p) {
 /* ---------------- actions ---------------- */
 
 function publicInfo_(cfg) {
+  const open = regOpen_(cfg);
   return {
+    openRegistration: open,
+    // The Register form's branch list. With the family code it comes with the family data; open registration needs it here.
+    branches: open ? branches_() : [],
     agenda: agenda_(),
     email: cfg.email || '',
     fees: FEE_BANDS.map(b => ({ key: b.key, label: b.label, fee: num_(cfg[b.cfg]) })),
@@ -274,8 +291,12 @@ function publicInfo_(cfg) {
   };
 }
 
+function branches_() {
+  return rows_(TAB.branches).filter(r => r.Child).map(r => ({ line: String(r.Line), founders: String(r.Founders), child: String(r.Child) }));
+}
+
 function familyData_(cfg) {
-  const branches = rows_(TAB.branches).filter(r => r.Child).map(r => ({ line: String(r.Line), founders: String(r.Founders), child: String(r.Child) }));
+  const branches = branches_();
   const names = rows_(TAB.names).filter(r => r.Name).map(r => ({ name: String(r.Name), note: String(r.Note || ''), question: String(r.Question || '') }));
   const roll = rows_(TAB.reg).filter(r => r['Household ID'] && yes_(r['Show on list'])).map(r => ({
     household: (r.Preferred || r.First) + ' ' + r.Last + ' household',
@@ -764,7 +785,7 @@ function balances_() {
 /* Bump SETUP_VERSION whenever setup() learns something new (a tab, a column, a Config key, a trigger). A deployed Code.gs
    whose version the Script Properties have not seen runs setup() by itself, once, on the first back office visit or the
    next hourly mail run (ensureSetup_), so nobody has to remember "Run setup" after pasting or after an automatic deploy. */
-const SETUP_VERSION = '2026-12-03';
+const SETUP_VERSION = '2026-12-03b';
 
 /** Runs setup() once per SETUP_VERSION. Returns true when it ran. A failure is logged and retried after 10 minutes. */
 function ensureSetup_() {
@@ -2229,6 +2250,12 @@ function existingPhotoFolder_(cfg) {
   try { return DriveApp.getFolderById(id); } catch (err) { return null; }
 }
 
+/* What open registration lets through without the family code: registering, and the household's own registration (found
+   by its private token, or a fresh link emailed to its own address). Nothing here shows another household or the family pages. */
+const REG_OPEN_ACTIONS = ['register', 'mine', 'report', 'resend', 'request'];
+/** Config openRegistration: Yes (the default) = no family code needed to register. */
+function regOpen_(cfg) { return yes_(cfg.openRegistration); }
+
 /** The family code check. Capitals never matter. familyCode is the code links are built with; familyCodeAlso lists more
     codes (comma-separated) that open the same pages, e.g. a shorter one people remember. */
 function codeOk_(code, cfg) {
@@ -2388,10 +2415,10 @@ const ADMIN_REG_FIELDS = ['First', 'Middle', 'Last', 'Preferred', 'Email', 'Phon
 /* Config rows the portal may change. familyCode, familyCodeAlso, siteUrl, mailFrom and photoFolderId stay Sheet-only: a slip there retires
    every family link or stops all mail. */
 const ADMIN_CFG_KEYS = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant', 'deadline', 'firstPayment', 'secondPayment', 'roomBlock',
-  'zelle', 'cashapp', 'venmo', 'paypal', 'verifier', 'notifyCommittee', 'treasurerEmail', 'siteLive'];
+  'zelle', 'cashapp', 'venmo', 'paypal', 'verifier', 'notifyCommittee', 'treasurerEmail', 'siteLive', 'openRegistration'];
 const ADMIN_CFG_FEES = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant'];
 const ADMIN_CFG_DATES = ['deadline', 'firstPayment', 'secondPayment'];
-const ADMIN_CFG_YESNO = ['notifyCommittee', 'siteLive'];
+const ADMIN_CFG_YESNO = ['notifyCommittee', 'siteLive', 'openRegistration'];
 const EMAIL_RE = /^[a-z0-9][a-z0-9._%+'-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/;
 
 /** Creates Admins, Audit and Requests (run by setup). An empty Admins tab gets the person running setup as the first Admin. */
