@@ -2697,6 +2697,10 @@ const ADMIN_OPS = {
   verSave: { write: true, super: true, lock: true, fn: (p, cfg, me) => verSave_(p, cfg, me) },
   verRestore: { write: true, super: true, lock: true, fn: (p, cfg, me) => verRestore_(p, cfg, me) },
   entryVisible: { write: true, lock: true, fn: (p, cfg, me) => entryVisible_(p, cfg, me) },
+  entryAdd: { write: true, lock: true, fn: (p, cfg, me) => entryAdd_(p, cfg, me) },
+  regAdd: { write: true, lock: true, fn: (p, cfg, me) => regAdd_(p, cfg, me) },
+  dataSave: { write: true, lock: true, fn: (p, cfg, me) => dataSave_(p, cfg, me) },
+  dataRemove: { write: true, lock: true, fn: (p, cfg, me) => dataRemove_(p, cfg, me) },
   adminSave: { write: true, lock: true, fn: (p, cfg, me) => adminSave_(p, cfg, me) }
 };
 
@@ -2773,7 +2777,7 @@ function adminLoad_(cfg, me) {
     requests: plainRows_(TAB.requests).filter(r => str_(r.Request).trim()),
     holders: plainRows_(TAB.holders).filter(h => str_(h.Name).trim()), expenses: plainRows_(TAB.exp).filter(x => str_(x.What).trim() || num_(x.Amount) !== null),
     transfers: plainRows_(TAB.xfer).filter(x => num_(x.Amount) !== null), budget: plainRows_(TAB.budget).filter(b => str_(b.Category).trim()),
-    entries: ents.slice(-300).reverse(), mail: mailLog_(200), audit: seen.slice(-AUDIT_KEEP).reverse(), auditTotal: seen.length,
+    entries: ents.slice(-300).reverse(), data: dataOut_(), mail: mailLog_(200), audit: seen.slice(-AUDIT_KEEP).reverse(), auditTotal: seen.length,
     defaults: defaultsOut_(), cfgLast: cfgLast_(auditRows), adminLink: adminLink_(cfg), versions: me.super ? versionsOut_(cfg) : undefined,
     admins: me.admin ? plainRows_(TAB.admins).filter(a => str_(a.Email).trim()).map(a => {
       if (me.super || levelOf_(a.Level) !== LEVEL_SUPER) return a;
@@ -2786,7 +2790,7 @@ function adminLoad_(cfg, me) {
       payMethods: PAY_METHODS, payStatuses: PAY_STATUSES, expenseStatuses: EXPENSE_STATUSES, requestAreas: REQUEST_AREAS, requestStatuses: REQUEST_STATUSES,
       levels: me.super ? ADMIN_LEVELS : ADMIN_LEVELS.filter(l => l !== LEVEL_SUPER), cfgKeys: ADMIN_CFG_KEYS, regFields: ADMIN_REG_FIELDS, notes: CONFIG_NOTES,
       bands: FEE_BANDS.map(b => ({ key: b.key, label: b.label, short: b.short, min: b.min, fee: num_(cfg[b.cfg]) })), days: DAY_LABELS,
-      tplReserved: [TPL_REG_THANKS, TPL_REG_NEXT]
+      tplReserved: [TPL_REG_THANKS, TPL_REG_NEXT], entryTypes: TYPES, dataTabs: DATA_TABS
     }
   };
 }
@@ -3327,6 +3331,180 @@ function entryVisible_(p, cfg, me) {
   audit_(me, p.visible ? 'Post shown' : 'Post hidden', str_(cur['Entry ID']), str_(cur.Type) + ': ' + (str_(cur.Title) || str_(cur.Body).slice(0, 60)));
   const out = rowOut_(sh, H, r); delete out['Token hash'];
   return { ok: true, entry: out };
+}
+
+/* ---------------- site data ----------------
+   The tabs the website reads that have no screen of their own: Agenda, Branches, Names, People (the family tree) and
+   Tree notes. The back office's Site data screen adds, changes and removes their rows through dataSave and dataRemove.
+   DATA_TABS says, per tab, its columns (as AGENTS.md lists them), which must be filled in (need: all of them; any: at
+   least one), each column's longest text, and the columns kept as typed text (so "July 2" is never turned into a date).
+   Columns the committee added to a tab by hand are left alone. Every add, change and removal writes an Audit row; a
+   removal writes the whole row, so it can be typed back. */
+const DATA_TABS = {
+  agenda: { tab: TAB.agenda, label: 'Agenda', cols: ['Day', 'Date', 'Time', 'What', 'Where'], need: ['Day', 'What'], text: ['Date', 'Time'],
+    long: {}, title: ['Day', 'Time', 'What'] },
+  branches: { tab: TAB.branches, label: 'Branches', cols: ['Line', 'Founders', 'Child'], need: ['Child'], text: [], long: {}, title: ['Line', 'Child'] },
+  names: { tab: TAB.names, label: 'Names', cols: ['Name', 'Note', 'Question'], need: ['Name'], text: [], long: { Note: 1000, Question: 500 }, title: ['Name'] },
+  people: { tab: TAB.people, label: 'Family tree', cols: ['ID', 'Name', 'Nickname', 'Born', 'Place', 'Story', 'Parents', 'Partners', 'Order'], need: ['Name'],
+    text: ['ID', 'Born', 'Parents', 'Partners'], long: { Story: 4000 }, title: ['ID', 'Name'] },
+  treeNotes: { tab: TAB.treeNotes, label: 'Tree notes', cols: ['Title', 'Note'], any: ['Title', 'Note'], text: [], long: { Note: 4000 }, title: ['Title'] }
+};
+const DATA_KIND = { [TAB.agenda]: 'Agenda item', [TAB.branches]: 'Branch', [TAB.names]: 'Name', [TAB.people]: 'Person', [TAB.treeNotes]: 'Tree note' };
+
+/** Every DATA_TABS tab as plain rows (blank rows left out), for the back office. */
+function dataOut_() {
+  const out = {};
+  Object.keys(DATA_TABS).forEach(k => {
+    const d = DATA_TABS[k];
+    out[k] = plainRows_(d.tab).filter(r => d.cols.some(c => String(r[c] == null ? '' : r[c]).trim() !== ''));
+  });
+  return out;
+}
+/** A short name for a row in Audit and messages. */
+function dataTitle_(d, row) { return d.title.map(c => str_(row[c]).trim()).filter(String).join(' · ').slice(0, 120) || '(blank)'; }
+/** The row as "Column: value; ..." for Audit, blank columns left out. */
+function dataDetail_(d, row) { return d.cols.filter(c => str_(plain_(row[c])).trim()).map(c => c + ': ' + str_(plain_(row[c])).trim().slice(0, 200)).join('; '); }
+/** Comma-separated person IDs, trimmed, each once. */
+function idList_(v) { const a = str_(v).split(',').map(x => x.trim()).filter(String); return a.filter((x, i) => a.indexOf(x) === i); }
+
+/** op dataSave { tab, item: { _row?, match?, <column>: value } }: adds a row (no _row) or changes one. */
+function dataSave_(p, cfg, me) {
+  const d = Object.prototype.hasOwnProperty.call(DATA_TABS, p.tab) ? DATA_TABS[p.tab] : null;
+  if (!d) return { ok: false, error: 'invalid', message: 'This page is out of date. Please reload it.' };
+  const it = p.item || {}, sh = ensureTab_(d.tab, d.cols), H = headers_(sh), data = {};
+  d.cols.forEach(c => { if (it[c] !== undefined) data[c] = clean_(it[c], d.long[c] || 300); });
+  const editing = !!it._row;
+  let r = -1, before = null;
+  if (editing) {
+    r = adminRow_(sh, H, '__none__', '', it._row, it.match);
+    if (r < 0) return MOVED;
+    before = rowAt_(sh, H, r);
+  }
+  const after = c => data[c] !== undefined ? str_(data[c]).replace(/^'/, '') : (before ? str_(plain_(before[c])) : '');
+  if (d.need) { const miss = d.need.filter(c => !after(c).trim()); if (miss.length) return { ok: false, error: 'invalid', message: 'Fill in ' + miss.join(' and ') + '.' }; }
+  if (d.any && !d.any.some(c => after(c).trim())) return { ok: false, error: 'invalid', message: 'Fill in ' + d.any.join(' or ') + '.' };
+
+  if (d.tab === TAB.people) {
+    // A person's ID is what Parents and Partners point at: it must be unique, and those lists must name people who exist.
+    const people = rowsIf_(TAB.people), others = people.filter((x, i) => i + 2 !== r);
+    let id = after('ID').trim();
+    if (!id) {
+      let n = people.length + 1;
+      const taken = {}; people.forEach(x => { taken[str_(x.ID).trim().toLowerCase()] = true; });
+      while (taken[('p' + n).toLowerCase()]) n++;
+      id = 'p' + n;
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(id)) return { ok: false, error: 'invalid', message: 'An ID is letters and digits (dots, dashes and underscores too), such as p12, and no spaces.' };
+    if (others.some(x => str_(x.ID).trim().toLowerCase() === id.toLowerCase())) return { ok: false, error: 'invalid', message: 'Another person already has the ID ' + id + '.' };
+    data.ID = id;
+    const known = {}; others.forEach(x => { if (str_(x.ID).trim()) known[str_(x.ID).trim()] = true; });
+    for (const c of ['Parents', 'Partners']) {
+      const ids = idList_(after(c));
+      if (ids.indexOf(id) >= 0) return { ok: false, error: 'invalid', message: 'Someone cannot be their own ' + (c === 'Parents' ? 'parent' : 'partner') + '.' };
+      const unknown = ids.filter(x => !known[x]);
+      if (unknown.length) return { ok: false, error: 'invalid', message: c + ' names an ID nobody has: ' + unknown.join(', ') + '. Use the IDs from the list, separated by commas.' };
+      if (data[c] !== undefined) data[c] = ids.join(', ');
+    }
+    if (data.Order !== undefined && data.Order !== '') { const o = Number(data.Order); if (!isFinite(o)) return { ok: false, error: 'invalid', message: 'Order is a number, such as 12.' }; data.Order = o; }
+    if (!editing && (data.Order === undefined || data.Order === '')) data.Order = people.reduce((m, x) => Math.max(m, Number(x.Order) || 0), 0) + 1;
+  }
+
+  if (!editing) {
+    r = sh.getLastRow() + 1;
+    // A typed date or time keeps its words: the text format goes on before the value does.
+    d.text.forEach(c => { if (H.col[c] !== undefined) sh.getRange(r, H.col[c] + 1).setNumberFormat('@'); });
+  }
+  const changed = [];
+  Object.keys(data).forEach(c => {
+    if (H.col[c] === undefined) return;
+    if (editing && str_(plain_(before[c])).trim() === str_(data[c]).replace(/^'/, '').trim()) return;
+    const cell = sh.getRange(r, H.col[c] + 1);
+    if (d.text.indexOf(c) >= 0) cell.setNumberFormat('@');
+    cell.setValue(data[c]);
+    changed.push(c);
+  });
+  if (editing && !changed.length) return { ok: true, tab: p.tab, item: rowOut_(sh, H, r), message: 'Nothing changed.' };
+  const out = rowOut_(sh, H, r), kind = DATA_KIND[d.tab];
+  audit_(me, kind + (editing ? ' changed' : ' added'), dataTitle_(d, out),
+    editing ? changed.map(c => c + ': ' + (str_(plain_(before[c])).trim() || '(blank)') + ' → ' + (str_(out[c]).trim() || '(blank)')).join('; ').slice(0, 1500) : dataDetail_(d, out).slice(0, 1500));
+  return { ok: true, tab: p.tab, item: out };
+}
+
+/** op dataRemove { tab, item: { _row, match } }: deletes one row. Audit keeps every value, so it can be typed back. A person
+    still named in someone's Parents or Partners is refused, so the tree never points at nobody. */
+function dataRemove_(p, cfg, me) {
+  const d = Object.prototype.hasOwnProperty.call(DATA_TABS, p.tab) ? DATA_TABS[p.tab] : null;
+  if (!d) return { ok: false, error: 'invalid', message: 'This page is out of date. Please reload it.' };
+  const sh = SpreadsheetApp.getActive().getSheetByName(d.tab);
+  if (!sh) return MOVED;
+  const H = headers_(sh), it = p.item || {}, r = adminRow_(sh, H, '__none__', '', it._row, it.match);
+  if (r < 0) return MOVED;
+  const row = rowAt_(sh, H, r);
+  if (d.tab === TAB.people) {
+    const id = str_(row.ID).trim();
+    const users = id ? rows_(TAB.people).filter((x, i) => i + 2 !== r && (idList_(x.Parents).indexOf(id) >= 0 || idList_(x.Partners).indexOf(id) >= 0)) : [];
+    if (users.length) return { ok: false, error: 'invalid', message: 'Take ' + id + ' out of ' + users.map(x => str_(x.Name) || str_(x.ID)).slice(0, 5).join(', ') + (users.length > 5 ? ' and others' : '') + ' (Parents or Partners) first.' };
+  }
+  sh.deleteRow(r);
+  audit_(me, DATA_KIND[d.tab] + ' removed', dataTitle_(d, row), dataDetail_(d, row).slice(0, 1500));
+  return { ok: true, tab: p.tab, removed: r };
+}
+
+/** op entryAdd { entry: { Type, Title, Subtitle, Meta, Body, Contact, Posted by, Visible } }: a post typed in by the
+    committee (a story someone sent by email, a tribute read out on the phone). The same Entries row post_ writes, with no
+    photo and no family token. */
+function entryAdd_(p, cfg, me) {
+  const e = p.entry || {}, type = String(e.Type || '');
+  if (TYPES.indexOf(type) < 0 || type === 'photo') return { ok: false, error: 'invalid', message: 'Pick what kind of post it is.' };
+  const data = {
+    'Entry ID': 'E-' + Utilities.getUuid().slice(0, 8).toUpperCase(), 'Type': type, 'Posted': new Date(),
+    'Posted by': clean_(e['Posted by'], 80) || clean_(me.name, 80), 'Visible': e.Visible !== false, 'Title': clean_(e.Title, 160),
+    'Subtitle': clean_(e.Subtitle, 160), 'Meta': clean_(e.Meta, 120), 'Body': clean_(e.Body, 4000), 'Contact': clean_(e.Contact, 200), 'Photo ID': '', 'Token hash': ''
+  };
+  if (!data.Title && !data.Body) return { ok: false, error: 'invalid', message: 'Add a title or some words first.' };
+  const sh = sheet_(TAB.ent), H = headers_(sh);
+  sh.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : ''));
+  const r = sh.getLastRow(), out = rowOut_(sh, H, r);
+  delete out['Token hash'];
+  audit_(me, 'Post added', data['Entry ID'], type + ': ' + (str_(data.Title) || str_(data.Body).slice(0, 60)) + (data.Visible ? '' : ' (hidden)'));
+  return { ok: true, entry: out };
+}
+
+/** op regAdd { reg: { First, Last, Email, ... }, days: [dayKey], attendees: [...], sendLink }: a household the committee
+    registers for someone (by phone, on paper, at a gathering). Same Registrations row register_ writes. Email is optional
+    here: a household with none gets no link and no mail. With sendLink and an email, the household gets the registration
+    email (its private link once the site is live), exactly as if they had registered themselves. */
+function regAdd_(p, cfg, me) {
+  const f = p.reg || {}, v = {};
+  ADMIN_REG_FIELDS.forEach(k => { if (f[k] !== undefined) v[k] = clean_(f[k], k === 'Needs' ? 1000 : 200); });
+  if (!v.First || !v.Last) return { ok: false, error: 'invalid', message: 'Give the first and last name.' };
+  v.Email = str_(v.Email).toLowerCase();
+  if (v.Email && !EMAIL_RE.test(v.Email)) return { ok: false, error: 'invalid', message: 'That email address does not look right.' };
+  if (v.Email && rows_(TAB.reg).some(x => str_(x.Email).trim().toLowerCase() === v.Email)) return { ok: false, error: 'invalid', message: 'That email is already registered. Find the household under Households.' };
+  for (const k of ['Arrive', 'Depart']) if (v[k] && !isoDay_(v[k])) return { ok: false, error: 'invalid', message: k + ' should look like 2027-07-02.' };
+  const att = attendees_(p.attendees);
+  if (!att.length) return { ok: false, error: 'invalid', message: 'Add at least one person who is coming.' };
+  const days = (Array.isArray(p.days) ? p.days : []).filter(dk => DAY_LABELS[dk]);
+  if (!days.length) return { ok: false, error: 'invalid', message: 'Pick at least one day.' };
+
+  const sh = sheet_(TAB.reg), H = headers_(sh), now = new Date(), token = newToken_();
+  const data = Object.assign({}, v, {
+    'Household ID': 'H-' + Utilities.getUuid().slice(0, 8).toUpperCase(), 'Registered': now, 'Updated': now, 'Token hash': hash_(token), 'Status': '',
+    'Days': days.map(dk => DAY_LABELS[dk]).join(', '), 'Nights': nights_(v.Arrive || '', v.Depart || ''),
+    'Show on list': f['Show on list'] === false || /^no$/i.test(str_(f['Show on list'])) ? 'No' : 'Yes'
+  }, attendeeCells_(att));
+  data[REG_OPTOUT] = yes_(f[REG_OPTOUT]) ? 'Yes' : '';
+  sh.appendRow(H.names.map(n => cell_(data[n] !== undefined ? data[n] : '')));
+  const r = sh.getLastRow();
+  ['Arrive', 'Depart'].forEach(n => { if (H.col[n] !== undefined) sh.getRange(r, H.col[n] + 1).setNumberFormat('@').setValue(v[n] || ''); });
+  try { recompute_(); } catch (err) { console.error('recompute failed', err); }
+  const row = rowAt_(sh, H, r);
+  let sent = null;
+  if (p.sendLink && v.Email) { try { sent = sendLink_(row, cfg, false, token); } catch (err) { console.warn('email failed', err); sent = { ok: false }; } }
+  audit_(me, 'Household added', data['Household ID'], (v.First + ' ' + v.Last).trim() + ', ' + att.length + (att.length === 1 ? ' person' : ' people') +
+    (sent ? (sent.ok ? ', registration email sent' : ', registration email not sent') : ''));
+  const message = sent ? (sent.ok ? 'Registered. The registration email is on its way to ' + v.Email + '.' : 'Registered, but the email could not be sent. Use "Email a new private link" on the household.') : 'Registered.';
+  return { ok: true, reg: regOut_(sh, H, r), message: message };
 }
 
 /** op adminSave { admin: { _row?, match?, Name, Email, Level, Active, Notes }, invite? }: who may sign in. Only a Super Admin
