@@ -19,12 +19,26 @@ Limits: one code a minute and five an hour per address.
 |---|---|
 | `Name` | Shown in the page and written into Audit, `Confirmed by` and `Assigned to`. |
 | `Email` | The address the code goes to. |
-| `Level` | `Admin` (does everything) or `Viewer` (looks only: every button that changes something is hidden, and the server refuses it anyway). |
+| `Level` | `Super Admin`, `Admin` or `Viewer`. See "The three levels" below. |
 | `Active` | Checkbox. Untick it and that person is signed out on their next click. |
 | `Last login` | Filled in by the server. |
 | `Notes` | The committee's. |
 
-`setup` makes the tab and adds the person who runs it as the first Admin. After that, add people from **Settings → Who can sign in** in the page or by typing a row on the tab. The page will not demote or deactivate the last active Admin.
+`setup` makes the tab and adds the person who runs it as the first Super Admin. After that, add people from **Settings → Who can sign in** in the page or by typing a row on the tab. The page will not demote or deactivate the last active Admin.
+
+### The three levels
+
+| Level | What it can do |
+|---|---|
+| `Viewer` | Looks only. Every button that changes something is hidden, and the server refuses it anyway. |
+| `Admin` | Everything a Viewer can, and every change: payments, households, emails, requests, money, settings, adding or changing Admins and Viewers, and putting any setting or template back to its default. |
+| `Super Admin` | Everything an Admin can, and: deciding what the defaults are, and adding, changing or switching off a Super Admin. An Admin cannot change, demote or switch off a Super Admin, and cannot make one. |
+
+Alex, who owns the Sheet and the script, became the first Super Admin when this version was deployed (the backend promotes the owner once, and never again). The page will not let the last active Super Admin step down: make someone else a Super Admin first.
+
+### Giving someone access
+
+**Settings → Who can sign in → + Add person.** Type the name and email, choose the level, leave **Email them the link** ticked, and save. They get an email with the back office link, how to sign in, and a link to the guide. **Copy link** gives the same link to send by text. The link is `https://lewisfamilyroots.com/admin/`; it does nothing for anyone who is not on the list, so it is safe to share. The guide for committee members is `https://lewisfamilyroots.com/admin/guide.html` (no sign-in, no family information).
 
 ## What each screen does
 
@@ -35,13 +49,33 @@ Limits: one code a minute and five an hour per address.
 - **Requests**: one inbox for the committee's own to-do items (website, wording, emails, money) and the change requests families send from **My Registration**. Set the status, assign it, and write a reply; **Save and email reply** sends it to the family.
 - **Money**: who holds what, spending against the budget, expenses, transfers, holders, and the "needs a look" list from the Money tab. Add or change an expense, transfer or holder; set a budget line.
 - **Mail log**: counts by status and the last 100 MailQueue rows (no message bodies). **Retry** puts a Failed row back in the queue; **Send queued mail now** runs the queue for up to a minute.
-- **Settings**: the Config values the committee changes (fees, payment dates, room block, payment handles, verifier, notifyCommittee, notifyTo (more addresses that get the registration and request emails), treasurerEmail, siteLive, openRegistration: Yes lets anyone register without the family code), **Who can sign in**, **Posts on the site** (show or hide a story, photo or listing), and the family link to copy. `familyCode`, `familyCodeAlso`, `siteUrl`, `mailFrom` and `photoFolderId` stay Sheet-only on purpose.
+- **History**: who changed what. Every Audit line, newest first, with the person, their level, the time, what they changed and what it was before. Search, pick one person, or pick a kind: Changes (everything but sign-ins), Settings and defaults, Who can sign in, Payments, Households, Emails, Money, Sign-ins, Everything. Every signed-in person can read it, a Viewer included. The newest 500 lines are loaded; the Audit tab has them all.
+- **Settings → Defaults and resets**: every setting with its default, what it is now, and who last changed it. See "Defaults" below.
+- **Settings**: a setting that differs from its default says so, shows the default and who changed it, and has a **Reset** button. The Config values the committee changes (fees, payment dates, room block, payment handles, verifier, notifyCommittee, notifyTo (more addresses that get the registration and request emails), treasurerEmail, siteLive, openRegistration: Yes lets anyone register without the family code), **Who can sign in**, **Posts on the site** (show or hide a story, photo or listing), and the family link to copy. `familyCode`, `familyCodeAlso`, `siteUrl`, `mailFrom` and `photoFolderId` stay Sheet-only on purpose.
 
 If someone edits the same row in the Sheet while the page is open, the page refuses the save with "That row has changed in the Sheet since this page loaded" instead of writing over it. Press **Reload**.
 
+## Defaults
+
+The **Defaults** tab is the baseline: what each setting on the Settings screen, and each email template, was when this version was deployed on Dec 7, 2026. The backend filled it in once, from the Config and Templates tabs as they stood. It has five columns: `Type` (`Setting`, `Template subject`, `Template body`), `Key` (the Config key, or the template's name), `Default`, `Set by`, `Set on`.
+
+- **Reset one setting** (Admin): Settings, the **Reset** button beside a changed setting; or Defaults and resets, the **Reset** button on its row.
+- **Reset every setting** (Admin): Defaults and resets → **Reset all settings to the defaults**. The dialog lists each setting and what it goes back to.
+- **Reset a template** (Admin): Emails → the template → **Reset to the default wording**.
+- **Change a default** (Super Admin only): Defaults and resets → **Make default** on a row makes what the setting is now its default; **Make the current settings the defaults** does that for all of them. For a template: save it, then **Make this the default**.
+- **Reset this device's view** (anyone): the theme goes back to automatic and the filters and half-typed forms are cleared. Nothing in the Sheet changes.
+
+Every reset and every change to a default is in History with who did it and the old and new value, so a reset can itself be undone by typing the old value back. Changing or resetting a fee works every household's balance out again. Changing a default never changes the setting itself.
+
+The family code, `familyCodeAlso`, the site address, the sender address and the photo folder have no default here: they stay Sheet-only. A template added after Dec 7, 2026 has no default until a Super Admin saves one.
+
+To see the defaults without the back office, open the Defaults tab. Do not edit it by hand (the Sheet warns you); if someone does, History says so.
+
 ## The Audit tab
 
-`When`, `Who`, `Level`, `Action`, `Target`, `Detail`. One row per change made through the page and one per sign-in. It never holds codes, sessions, tokens or message bodies. Do not edit it.
+`When`, `Who`, `Level`, `Action`, `Target`, `Detail`. One row per change made through the page and one per sign-in. It never holds codes, sessions, tokens or message bodies. Do not edit it. The History screen shows it.
+
+A change typed straight into the Sheet is written here too when it is to a value on the **Config** tab, a cell on the **Admins** tab or a cell on the **Defaults** tab: Level reads `Sheet`, and Who is the editor's Google address when Google gives it, else "Someone with the Sheet open". A change to the family code is noted without the code. Edits typed into other tabs (Registrations, Payments and so on) are not listed; Google's own File → Version history covers those.
 
 ## The Requests tab
 
@@ -69,6 +103,9 @@ Either let GitHub deploy it (set up once, see [DEPLOY.md](DEPLOY.md)), or by han
 | No code arrives | Check spam. Check the address is on Admins with Active ticked. Look at the MailQueue tab for a row with Kind `admin`. Wait a minute before asking again (one code a minute). |
 | "Please sign in again" | The 7 days ran out, someone unticked Active, or you signed out on another tab. |
 | "Your access is view only" | Your Level is Viewer. An Admin can change it under Settings. |
+| "Only a Super Admin can change the defaults" or "...add or change a Super Admin" | Your Level is Admin. Ask a Super Admin. |
+| "This template has no default yet" | It was added after the defaults were recorded. A Super Admin opens it and presses **Save this as the default**. |
+| Nobody is a Super Admin | Type `Super Admin` in the Level cell of the right row on the Admins tab. History records it. |
 | "Lots of cousins at once!" | Another change was being saved. The page tries again twice by itself; if it still fails, wait a few seconds. |
 | "That row has changed in the Sheet" | Someone edited or sorted the tab. Press Reload. |
 | Page says "Not connected" | `config.js` has no `apiUrl`. |
