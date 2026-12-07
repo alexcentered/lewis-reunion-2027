@@ -1,9 +1,10 @@
 /* Back office for the reunion committee (admin/). One page: sign in with an emailed code, then Dashboard, Payments,
    Households, Emails, Requests, Money, Mail log, History and Settings. Everything is read from and written to the
    committee's Google Sheet through the Apps Script web app (window.LR.apiUrl, action "admin"); the backend checks the
-   session and the Level (Super Admin, Admin or Viewer) on every call and writes an Audit row for every change. History
+   session and the Level (Admin or Viewer; the site owner is a Super Admin, which nobody else is shown) on every call and
+   writes an Audit row for every change. History
    shows those rows: who changed what, and when. Settings, Defaults shows what every setting and template was to begin
-   with, puts any of them back, and lets a Super Admin move that baseline.
+   with, puts any of them back, and lets the Super Admin move that baseline and roll back to a saved version.
    Safety rules for this file: text from the Sheet is family-typed and is only ever put on the page with textContent
    (the h() helper below), never innerHTML; an email preview goes in a sandboxed frame with no scripts; the session token
    is kept in localStorage and sent only in the POST body. */
@@ -837,7 +838,7 @@
         reserved ? null : field('Subject', input(k + 'Subject', t ? str(t.Subject) : ''), null),
         field('Body', area(k + 'Body', t ? str(t.Body) : '', { class: 'in tall' }), reserved ? 'Leave blank to use the built-in wording.' : 'Fields: ' + S.d.lists.mergeFields.map(function (m) { return '{{' + m + '}}'; }).join(' '), true),
         field('Notes', input(k + 'Notes', t ? str(t.Notes) : ''), 'For the committee; never sent.', true)),
-        t ? h('p', { class: 'note', style: 'margin-top:12px' }, !def ? 'This template has no default yet, so it cannot be reset.' + (isSuper() ? '' : ' A Super Admin can save one.') :
+        t ? h('p', { class: 'note', style: 'margin-top:12px' }, !def ? 'This template has no default yet, so it cannot be reset.' :
           changed ? 'This wording differs from the default (set by ' + whoShort(def.by) + (def.on ? ', ' + day(def.on) : '') + ').' : 'This wording is the default.') : null,
         isAdmin() ? h('div', { class: 'row', style: 'margin-top:12px' }, t && def && changed ? bReset : null, t && isSuper() && (!def || changed) ? bDef : null, h('span', { class: 'spacer' }), b) : null)
     ];
@@ -1111,7 +1112,7 @@
         tile('Templates changed', String(tplCh.length), 'of ' + tpls.length + ' templates', null, tplCh.length ? 'warn' : 'ok'),
         tile('Your access', S.me.level, sup ? 'You can change the defaults' : admin ? 'You can reset to the defaults' : 'View only')),
       h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Settings'),
-        h('span', { class: 'note' }, 'The defaults live on the Defaults tab of the Sheet. Any Admin can reset to them. Only a Super Admin can change them.'),
+        h('span', { class: 'note' }, sup ? 'The defaults live on the Defaults tab of the Sheet. Any Admin can reset to them. Only you can change them.' : 'The starting values. Any Admin can put a setting back to its default.'),
         h('div', { class: 'acts' }, sup && ch.length ? bAdopt : null, admin && ch.length ? bAll : null)),
         h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, ['Setting', 'Default', 'Now', 'Last changed', ''].map(function (x) { return h('th', null, x); }))),
           h('tbody', null, keys.map(function (k) {
@@ -1131,13 +1132,14 @@
               td('', diff && admin ? h('div', { class: 'row end' }, sup ? bD : null, bR) : null));
           })))),
         h('p', { class: 'note', style: 'margin-top:10px' }, 'The family code, the site address, the sender address and the photo folder are not here: they can only be changed in the Sheet.')),
-      h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Email templates'), h('span', { class: 'note' }, 'Open a template to see its wording, reset it, or (Super Admin) make its wording the default.')),
+      h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Email templates'), h('span', { class: 'note' }, sup ? 'Open a template to see its wording, reset it, or make its wording the default.' : 'Open a template to see its wording or reset it.')),
         tpls.length ? h('div', { class: 'list' }, tpls.map(function (t) {
           var d = tplDefault(t), diff = tplChanged(t);
           return h('div', { class: 'item' }, h('div', { class: 'item-h' }, h('a', { href: '#emails/tpl/' + t._row }, t.Name),
             h('span', { class: 'right' }, !d ? pill('no default yet', '') : diff ? pill('changed', 'warn') : pill('default', 'ok'))),
             d ? h('div', { class: 'meta' }, h('span', { class: 'faint' }, 'Default set by ' + whoShort(d.by) + (d.on ? ', ' + day(d.on) : ''))) : null);
         })) : empty('No templates yet.')),
+      sup ? versionsCard() : null,
       h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'This device'), h('span', { class: 'note' }, 'How the back office looks and what it remembers on this phone or computer. Nothing in the Sheet changes.')),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () {
           store.set(TKEY, null); document.documentElement.removeAttribute('data-theme'); S.f = {}; S.draft = {}; S.preview = {};
@@ -1146,12 +1148,48 @@
     ];
   }
 
+  /* ---------- Versions: the Super Admin's saved copies and rollback. Sent to, and drawn for, nobody else. ---------- */
+  function versionsCard() {
+    var list = S.d.versions || [], k = 'ver:note';
+    var bSave = h('button', { class: 'btn pri', type: 'button' }, 'Save a version now');
+    bSave.addEventListener('click', function () {
+      act(bSave, 'verSave', { note: val(k, '') }, { patch: function (res) { S.d.versions = res.versions; clearDraft(k); } });
+    });
+    return h('div', { class: 'card glass', id: 'versions' }, h('div', { class: 'card-h' }, h('h2', null, 'Versions'),
+      h('span', { class: 'note' }, 'Only you see this card. Each version is a copy of every setting and every email template. One is kept automatically before changes (at most one an hour) and before every rollback, so a rollback can be undone.')),
+      h('div', { class: 'row', style: 'margin-bottom:12px;align-items:flex-end' }, h('div', { style: 'flex:1;min-width:0' }, field('Note for this version', input(k, '', { placeholder: 'Such as: before the January fee change', maxlength: 200 }))), bSave),
+      list.length ? h('div', { class: 'list' }, list.map(function (v) {
+        var n = v.settings.length, m = v.templates.length, same = !n && !m;
+        var b = h('button', { class: 'btn sm', type: 'button' }, 'Roll back to this');
+        b.addEventListener('click', function () {
+          ask('Roll back to ' + when(v.saved) + '?', h('div', null,
+            h('p', null, 'A copy of how things are now is saved first, so you can come back. Every household’s total and balance is worked out again.'),
+            n ? h('ul', { class: 'difflist' }, v.settings.map(function (x) { return h('li', null, h('b', null, CFG_LABELS[x.key] || x.key), ': ' + showVal(x.now) + ' → ' + showVal(x.then)); })) : null,
+            m ? h('p', null, m + (m === 1 ? ' template goes' : ' templates go') + ' back to the wording of that day: ' + v.templates.join(', ') + '.') : null,
+            v.hasTemplates ? null : h('p', { class: 'note' }, 'This version holds settings only.')), 'Roll back').then(function (ok) {
+            if (ok) act(b, 'verRestore', { id: v.id }, { patch: function (res) {
+              Object.keys(res.values || {}).forEach(function (key) { setCfg(key, res.values[key]); });
+              if (res.templates) S.d.templates = res.templates;
+              S.d.versions = res.versions;
+            } });
+          });
+        });
+        return h('div', { class: 'item' }, h('div', { class: 'item-h' }, h('b', null, when(v.saved)),
+          h('span', { class: 'right' }, pill(v.kind || 'Saved', v.kind === 'Baseline' ? 'ok' : v.kind === 'Automatic' ? '' : 'plain'), same ? pill('same as now', 'ok') : pill('differs', 'warn'))),
+          h('div', { class: 'meta' }, h('span', null, v.note || '(no note)'), h('span', { class: 'faint' }, (v.by ? 'by ' + v.by + ' · ' : '') + v.id)),
+          same ? null : h('div', { class: 'meta' }, h('span', null, [n ? plural(n, 'setting') : '', m ? plural(m, 'template') : ''].filter(Boolean).join(' and ') + ' differ from now' +
+            (n ? ': ' + v.settings.map(function (x) { return (CFG_LABELS[x.key] || x.key) + ' was ' + showVal(x.then); }).join('; ') : ''))),
+          same ? null : h('div', { class: 'row end', style: 'margin-top:8px' }, b));
+      })) : empty('No versions yet. One is saved the next time the backend sets itself up.'),
+      h('p', { class: 'note', style: 'margin-top:10px' }, 'Kept on the Versions tab of the Sheet. Saved and Baseline versions are never deleted; the oldest automatic ones make room after 60. The family code and the other Sheet-only settings are not in a version.'));
+  }
+
   /* ---------- History: who changed what ---------- */
   var HIST_KINDS = [['changes', 'Changes'], ['settings', 'Settings and defaults'], ['people', 'Who can sign in'], ['payments', 'Payments'], ['households', 'Households'], ['emails', 'Emails'], ['money', 'Money'], ['signin', 'Sign-ins'], ['all', 'Everything']];
   function auditKind(a) {
     var x = low(a.Action);
     if (/^signed in/.test(x)) return 'signin';
-    if (/setting|default|template reset/.test(x)) return 'settings';
+    if (/setting|default|template reset|rolled back|version/.test(x)) return 'settings';
     if (/admin|access|back office link/.test(x)) return 'people';
     if (/payment|receipt/.test(x)) return 'payments';
     if (/household|attendee|private link|registration/.test(x)) return 'households';
@@ -1208,17 +1246,18 @@
   }
   function adminsCard() {
     var editing = S.f.adEdit, link = S.d.adminLink || location.origin + location.pathname;
-    return h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Who can sign in'), h('span', { class: 'note' }, 'Super Admin: everything, and the defaults. Admin: everything else. Viewer: can look, cannot change. Untick Active to take access away at once.'),
+    return h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Who can sign in'), h('span', { class: 'note' }, (isSuper() ? 'Super Admin: you. Only you see that level, the defaults’ controls and Versions. ' : '') + 'Admin: can change things and add people. Viewer: can look, cannot change. Untick Active to take access away at once.'),
       h('div', { class: 'acts' }, h('button', { class: 'btn sm pri', type: 'button', onclick: function () { S.f.adEdit = 'new'; render(); } }, '+ Add person'))),
       h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'linkbox', style: 'flex:1' }, link), h('button', { class: 'btn', type: 'button', onclick: function () { copy(link); } }, 'Copy link'), h('a', { class: 'btn ghost', href: 'guide.html', target: '_blank', rel: 'noopener' }, 'Guide')),
       h('p', { class: 'note', style: 'margin:0 0 12px' }, 'Share this link with a committee member who needs the back office. It opens only for people on this list, so add them first. Ticking “Email them the link” sends it for you.'),
       editing ? adminForm(editing === 'new' ? null : S.d.admins.filter(function (a) { return a._row === editing; })[0]) : null,
       h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, ['Name', 'Email', 'Level', 'Active', 'Last sign-in', ''].map(function (x) { return h('th', null, x); }))),
         h('tbody', null, S.d.admins.map(function (a) {
-          var lv = adminLevel(a), locked = lv === SUPER && !isSuper();
+          var lv = adminLevel(a), locked = !isSuper() && (lv === SUPER || a._owner);
+          if (locked) lv = 'Admin';
           return h('tr', null, td('Name', a.Name, 'first'), td('Email', a.Email), td('Level', lv === SUPER ? pill(SUPER, 'plain') : lv), td('Active', yes(a.Active) ? pill('active', 'ok') : pill('off', '')),
             td('Last sign-in', a['Last login'] ? when(a['Last login']) : '—'),
-            td('', locked ? h('span', { class: 'faint', title: 'Only a Super Admin can change a Super Admin' }, 'locked') : h('button', { class: 'btn sm', type: 'button', onclick: function () { S.f.adEdit = a._row; render(); } }, 'Edit')));
+            td('', locked ? h('span', { class: 'faint', title: 'The site owner’s access is changed in the Sheet' }, 'site owner') : h('button', { class: 'btn sm', type: 'button', onclick: function () { S.f.adEdit = a._row; render(); } }, 'Edit')));
         })))));
   }
   function adminLevel(a) { var k = low(a.Level).replace(/[^a-z]/g, ''); return k === 'superadmin' ? SUPER : k === 'admin' ? 'Admin' : 'Viewer'; }

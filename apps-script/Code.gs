@@ -18,13 +18,13 @@
  * script rewrites after every edit (moneySummary_), and moneyReport() emails it to Config treasurerEmail every Monday.
  * Templates (section "templates"): reusable emails with {{fields}} for Updates rows, and two rows that word the registration email.
  * Admin portal (section "admin portal", at the end): the committee's back office at /admin/, signed in by an emailed code.
- * Tabs this file writes to: Registrations, Payments, Entries, Config, MailQueue, Updates, Templates, Contacts, Reviews, Admins, Audit, Defaults,
+ * Tabs this file writes to: Registrations, Payments, Entries, Config, MailQueue, Updates, Templates, Contacts, Reviews, Admins, Audit, Defaults, Versions,
  * Requests and the money tabs (created by setup()).
  */
 
 const TAB = { reg: 'Registrations', pay: 'Payments', ent: 'Entries', cfg: 'Config', agenda: 'Agenda', branches: 'Branches', names: 'Names', people: 'People', treeNotes: 'Tree notes', mail: 'MailQueue', updates: 'Updates',
   holders: 'Holders', exp: 'Expenses', xfer: 'Transfers', budget: 'Budget', money: 'Money', tpl: 'Templates', contacts: 'Contacts', reviews: 'Reviews',
-  admins: 'Admins', audit: 'Audit', requests: 'Requests', defaults: 'Defaults' };
+  admins: 'Admins', audit: 'Audit', requests: 'Requests', defaults: 'Defaults', versions: 'Versions' };
 /* Mail layer constants. MAIL_RESERVE keeps a few MailApp sends back so the committee's own scripts never hit zero. */
 const MAIL_RESERVE = 5;
 const MAIL_HEADERS = ['Queued', 'To', 'Subject', 'Html', 'Text', 'Status', 'Attempts', 'Last error', 'Sent', 'Via', 'Key', 'Kind', 'Household ID'];
@@ -790,7 +790,7 @@ function balances_() {
 /* Bump SETUP_VERSION whenever setup() learns something new (a tab, a column, a Config key, a trigger). A deployed Code.gs
    whose version the Script Properties have not seen runs setup() by itself, once, on the first back office visit or the
    next hourly mail run (ensureSetup_), so nobody has to remember "Run setup" after pasting or after an automatic deploy. */
-const SETUP_VERSION = '2026-12-07b';
+const SETUP_VERSION = '2026-12-07c';
 
 /** Runs setup() once per SETUP_VERSION. Returns true when it ran. A failure is logged and retried after 10 minutes. */
 function ensureSetup_() {
@@ -827,6 +827,7 @@ function setup() {
   adminTabs_();
   ensureConfigKeys_();
   defaultsTab_();                               // after Config and Templates exist: an empty Defaults tab is filled from them
+  versionsTab_();                               // and an empty Versions tab gets its first saved version
   const cfg = config_();
   const folder = photoFolder_(cfg);
   lockFolder_(folder);
@@ -2426,6 +2427,18 @@ const ADMIN_LEVELS = [LEVEL_SUPER, 'Admin', 'Viewer'];
    shipped. Any Admin can put a setting or a template back to its default; only a Super Admin can change a default. */
 const DEFAULT_HEADERS = ['Type', 'Key', 'Default', 'Set by', 'Set on'];
 const DEF_SETTING = 'Setting', DEF_TPL_SUBJECT = 'Template subject', DEF_TPL_BODY = 'Template body';
+/* Versions (section "versions", at the end): saved copies of every portal setting and every template, for the Super Admin to
+   roll back to. One row each: Data is JSON { cfg: { key: text }, tpl: [{ name, subject, body }] }. Kind is Baseline (the first,
+   made by setup), Saved (the Super Admin pressed Save) or Automatic (made just before a change, at most one an hour, and
+   before every rollback). Only a Super Admin sees or uses them, and nothing about them is sent to anyone else. */
+const VERSION_HEADERS = ['ID', 'Saved', 'Saved by', 'Kind', 'Note', 'Data'];
+const VERSION_AUTO_KEEP = 60;        // automatic versions kept; older ones are deleted. Baseline and Saved versions are never deleted
+const VERSION_AUTO_MS = 3600000;     // at most one automatic version an hour
+const VERSION_MAX_CHARS = 45000;     // a cell holds 50,000 characters; a longer copy is kept without the template wording
+const VERSION_SHOW = 40;             // versions the portal lists, newest first
+/* Audit actions only a Super Admin is shown. Everyone else sees an Admin where the Level says Super Admin. */
+const AUDIT_SUPER_ONLY = ['Super Admin set', 'Default changed', 'Defaults set from the current settings', 'Template default changed', 'Version saved'];
+const OWNER_ONLY = 'That can only be changed by the site owner.';
 const AUDIT_KEEP = 500;              // Audit rows the portal loads for its History screen (the tab keeps them all)
 const CFG_SECRET_KEYS = ['familyCode', 'familyCodeAlso'];   // their values are never written to Audit
 const REQUEST_AREAS = ['Website', 'Emails', 'Registration', 'Money', 'Other'];
@@ -2681,6 +2694,8 @@ const ADMIN_OPS = {
   defSet: { write: true, super: true, lock: true, fn: (p, cfg, me) => defSet_(p, cfg, me) },
   defAdopt: { write: true, super: true, lock: true, fn: (p, cfg, me) => defAdopt_(p, cfg, me) },
   tplDefault: { write: true, super: true, lock: true, fn: (p, cfg, me) => tplDefault_(p, cfg, me) },
+  verSave: { write: true, super: true, lock: true, fn: (p, cfg, me) => verSave_(p, cfg, me) },
+  verRestore: { write: true, super: true, lock: true, fn: (p, cfg, me) => verRestore_(p, cfg, me) },
   entryVisible: { write: true, lock: true, fn: (p, cfg, me) => entryVisible_(p, cfg, me) },
   adminSave: { write: true, lock: true, fn: (p, cfg, me) => adminSave_(p, cfg, me) }
 };
@@ -2692,7 +2707,7 @@ function adminHandle_(p, cfg) {
   const op = Object.prototype.hasOwnProperty.call(ADMIN_OPS, p.op) ? ADMIN_OPS[p.op] : null;
   if (!op) return { ok: false, error: 'unknown_op', message: 'This page is out of date. Please reload it.' };
   if (op.write && !me.admin) return { ok: false, error: 'level', message: 'Your access is view only. Ask an Admin to make this change.' };
-  if (op.super && !me.super) return { ok: false, error: 'level', message: 'Only a Super Admin can change the defaults.' };
+  if (op.super && !me.super) return { ok: false, error: 'level', message: OWNER_ONLY };
   return op.lock ? locked_(() => op.fn(p, cfg, me)) : op.fn(p, cfg, me);
 }
 
@@ -2741,6 +2756,9 @@ function mailLog_(n) {
 function adminLoad_(cfg, me) {
   const regs = plainRows_(TAB.reg, ['Token hash']).filter(r => str_(r['Household ID']).trim());
   const auditRows = plainRows_(TAB.audit);
+  // Only a Super Admin is shown that the level exists: for everyone else those lines are left out and the Level reads Admin.
+  const seen = me.super ? auditRows : auditRows.filter(a => AUDIT_SUPER_ONLY.indexOf(str_(a.Action)) < 0).map(a => Object.assign({}, a, {
+    Level: str_(a.Level) === LEVEL_SUPER ? 'Admin' : a.Level, Detail: str_(a.Detail).split(LEVEL_SUPER).join('Admin') }));
   const ents = plainRows_(TAB.ent, ['Token hash']).filter(r => str_(r['Entry ID']).trim());
   const cfgOut = {};
   ADMIN_CFG_KEYS.concat(['email', 'siteUrl', 'mailFrom', 'mailFromName']).forEach(k => { cfgOut[k] = plain_(cfg[k] === undefined ? '' : cfg[k]); });
@@ -2755,9 +2773,12 @@ function adminLoad_(cfg, me) {
     requests: plainRows_(TAB.requests).filter(r => str_(r.Request).trim()),
     holders: plainRows_(TAB.holders).filter(h => str_(h.Name).trim()), expenses: plainRows_(TAB.exp).filter(x => str_(x.What).trim() || num_(x.Amount) !== null),
     transfers: plainRows_(TAB.xfer).filter(x => num_(x.Amount) !== null), budget: plainRows_(TAB.budget).filter(b => str_(b.Category).trim()),
-    entries: ents.slice(-300).reverse(), mail: mailLog_(200), audit: auditRows.slice(-AUDIT_KEEP).reverse(), auditTotal: auditRows.length,
-    defaults: defaultsOut_(), cfgLast: cfgLast_(auditRows), adminLink: adminLink_(cfg),
-    admins: me.admin ? plainRows_(TAB.admins).filter(a => str_(a.Email).trim()) : [],
+    entries: ents.slice(-300).reverse(), mail: mailLog_(200), audit: seen.slice(-AUDIT_KEEP).reverse(), auditTotal: seen.length,
+    defaults: defaultsOut_(), cfgLast: cfgLast_(auditRows), adminLink: adminLink_(cfg), versions: me.super ? versionsOut_(cfg) : undefined,
+    admins: me.admin ? plainRows_(TAB.admins).filter(a => str_(a.Email).trim()).map(a => {
+      if (me.super || levelOf_(a.Level) !== LEVEL_SUPER) return a;
+      return Object.assign({}, a, { Level: 'Admin', _owner: true });   // the owner reads as an Admin whose row cannot be edited
+    }) : [],
     money: JSON.parse(JSON.stringify(moneyData_(cfg), (k, v) => k === 'Token hash' ? undefined : v)),
     cfg: cfgOut, familyLink: me.admin ? familyLink_(cfg) : '', hasAI: hasAI,
     lists: {
@@ -3087,7 +3108,7 @@ function tplSave_(p, cfg, me) {
   const clash = rows_(TAB.tpl).map((x, i) => ({ x: x, row: i + 2 })).find(o => nameKey_(o.x.Name) === nameKey_(data.Name) && o.row !== Number(t._row));
   if (clash) return { ok: false, error: 'invalid', message: 'There is already a template with that name.' };
   let r;
-  if (t._row) { r = adminRow_(s, H, '__none__', '', t._row, t.match); if (r < 0) return MOVED; }
+  if (t._row) { r = adminRow_(s, H, '__none__', '', t._row, t.match); if (r < 0) return MOVED; autoVersion_(me); }
   else { s.appendRow(H.names.map(n => data[n] !== undefined ? data[n] : '')); r = s.getLastRow(); }
   Object.keys(data).forEach(k => { if (H.col[k] !== undefined) s.getRange(r, H.col[k] + 1).setValue(data[k]); });
   audit_(me, t._row ? 'Template changed' : 'Template added', data.Name, '');
@@ -3289,6 +3310,7 @@ function cfgPut_(key, v) {
 function cfgSet_(p, cfg, me) {
   const key = String(p.key || ''), chk = cfgCheck_(key, p.value);
   if (!chk.ok) return chk;
+  autoVersion_(me);
   const was = cfgPut_(key, chk.v);
   recompute_();
   audit_(me, 'Setting changed', key, was + ' → ' + String(chk.v));
@@ -3322,7 +3344,7 @@ function adminSave_(p, cfg, me) {
     r = firstEmptyRow_(sh, H);
   }
   const before = a._row ? rows[r - 2] : null, wasLevel = before ? levelOf_(before.Level) : '';
-  if (!me.super && (data.Level === LEVEL_SUPER || wasLevel === LEVEL_SUPER)) return { ok: false, error: 'level', message: 'Only a Super Admin can add or change a Super Admin.' };
+  if (!me.super && (data.Level === LEVEL_SUPER || wasLevel === LEVEL_SUPER)) return { ok: false, error: 'level', message: OWNER_ONLY };
   const after = rows.map((x, i) => i + 2 === r ? data : x);
   if (r > rows.length + 1) after.push(data);
   const live = x => yes_(x.Active) && str_(x.Email).trim();
@@ -3428,7 +3450,7 @@ function cfgLast_(auditRows) {
   const out = {};
   auditRows.forEach(a => {
     const act = str_(a.Action), key = str_(a.Target).trim();
-    if (!key || !/^Setting (changed|reset)/.test(act)) return;
+    if (!key || !/^Setting (changed|reset|rolled back)/.test(act)) return;
     out[key] = { who: str_(a.Who).replace(/\s*<.*>$/, ''), when: a.When, action: act, detail: str_(a.Detail) };
   });
   return out;
@@ -3448,9 +3470,10 @@ function defPut_(type, key, value, me) {
 
 /** Puts one setting back to its default. A default that would not pass today's checks (typed before a rule existed) is
     written as it is: it was the working value once. Returns { key, was, value } or null when it already matched. */
-function cfgBack_(key, cfg, defs) {
+function cfgBack_(key, cfg, defs, me) {
   const d = defaultFor_(key, defs), now = cfgText_(key, cfg[key]);
   if (now === d.value) return null;
+  autoVersion_(me);
   const chk = cfgCheck_(key, d.value), v = chk.ok ? chk.v : d.value;
   cfgPut_(key, v);
   return { key: key, was: now, value: cfgText_(key, v) };
@@ -3460,7 +3483,7 @@ function cfgBack_(key, cfg, defs) {
 function cfgReset_(p, cfg, me) {
   const key = String(p.key || '');
   if (ADMIN_CFG_KEYS.indexOf(key) < 0) return { ok: false, error: 'invalid', message: 'That setting can only be changed in the Sheet.' };
-  const done = cfgBack_(key, cfg, defaults_());
+  const done = cfgBack_(key, cfg, defaults_(), me);
   if (!done) return { ok: true, key: key, value: cfgText_(key, cfg[key]), message: 'It is already the default.' };
   recompute_();
   audit_(me, 'Setting reset to default', key, done.was + ' → ' + done.value);
@@ -3472,7 +3495,7 @@ function cfgResetAll_(p, cfg, me) {
   const defs = defaults_(), out = {};
   let n = 0;
   ADMIN_CFG_KEYS.forEach(key => {
-    const done = cfgBack_(key, cfg, defs);
+    const done = cfgBack_(key, cfg, defs, me);
     if (!done) return;
     n++; out[key] = done.value;
     audit_(me, 'Setting reset to default', key, done.was + ' → ' + done.value);
@@ -3513,8 +3536,9 @@ function tplReset_(p, cfg, me) {
   const s = ensureTab_(TAB.tpl, TEMPLATE_HEADERS), H = headers_(s), r = adminRow_(s, H, '__none__', '', p._row, p.match);
   if (r < 0) return MOVED;
   const cur = rowAt_(s, H, r), name = str_(cur.Name).trim(), d = defaults_().tpl[nameKey_(name)];
-  if (!d) return { ok: false, error: 'invalid', message: 'This template has no default yet. A Super Admin can save one.' };
+  if (!d) return { ok: false, error: 'invalid', message: 'This template has no default yet, so it cannot be reset.' };
   if (str_(cur.Subject) === d.subject && str_(cur.Body) === d.body) return { ok: true, template: rowOut_(s, H, r), message: 'It already matches the default.' };
+  autoVersion_(me);
   if (H.col.Subject !== undefined) s.getRange(r, H.col.Subject + 1).setValue(cell_(d.subject));
   if (H.col.Body !== undefined) s.getRange(r, H.col.Body + 1).setValue(cell_(d.body));
   audit_(me, 'Template reset to default', name, '');
@@ -3531,6 +3555,120 @@ function tplDefault_(p, cfg, me) {
   defPut_(DEF_TPL_BODY, name, str_(cur.Body), me);
   audit_(me, 'Template default changed', name, '');
   return { ok: true, defaults: defaultsOut_(), message: 'This wording is now the default.' };
+}
+
+/* ---------------- versions ----------------
+   Saved copies of the portal settings and the templates (VERSION_HEADERS), for the Super Admin alone. verSave keeps one on
+   request; autoVersion_ keeps one just before a change made in the portal, at most one an hour; verRestore rolls everything
+   back to one, after first keeping a copy of how things stood, so a rollback can itself be rolled back. A version never
+   holds a family code, a token or anything from the Sheet-only settings. */
+
+/** The portal settings and every template as they are now: { cfg: { key: text }, tpl: [{ name, subject, body }] }. */
+function snapshot_(cfg) {
+  const out = { cfg: {}, tpl: [] };
+  ADMIN_CFG_KEYS.forEach(k => { out.cfg[k] = cfgText_(k, cfg[k]); });
+  rowsIf_(TAB.tpl).forEach(t => { const n = str_(t.Name).trim(); if (n) out.tpl.push({ name: n, subject: str_(t.Subject), body: str_(t.Body) }); });
+  return out;
+}
+
+/** Appends a Versions row unless the newest row already holds exactly this state. Returns its ID ('' when nothing was added). */
+function versionAdd_(who, kind, note) {
+  const sh = ensureTab_(TAB.versions, VERSION_HEADERS), H = headers_(sh), snap = snapshot_(config_());
+  let json = JSON.stringify(snap), extra = '';
+  if (json.length > VERSION_MAX_CHARS) { json = JSON.stringify({ cfg: snap.cfg, tpl: null }); extra = ' (settings only: the templates were too long to keep)'; }
+  const rows = rows_(TAB.versions), last = rows.length ? rows[rows.length - 1] : null;
+  if (last && kind === 'Automatic' && str_(last.Data) === json) return '';
+  const id = 'V-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(), r = Math.max(2, sh.getLastRow() + 1);
+  const data = { ID: id, Saved: new Date(), 'Saved by': who, Kind: kind, Note: clean_(note, 200) + extra, Data: json };
+  if (H.col.Data !== undefined) sh.getRange(r, H.col.Data + 1).setNumberFormat('@');
+  sh.getRange(r, 1, 1, H.names.length).setValues([H.names.map(n => cell_(data[n] !== undefined ? data[n] : ''))]);
+  // Old automatic versions make room; a Baseline or a Saved version is never deleted.
+  const autos = [];
+  rows.forEach((x, i) => { if (str_(x.Kind) === 'Automatic') autos.push(i + 2); });
+  if (kind === 'Automatic') autos.push(r);
+  for (let n = autos.length - VERSION_AUTO_KEEP, i = 0; n > 0; n--, i++) sh.deleteRow(autos[i] - i);
+  return id;
+}
+
+/** Creates the Versions tab (run by setup). An empty one gets the Baseline: how things stand at that moment. */
+function versionsTab_() {
+  const had = !!SpreadsheetApp.getActive().getSheetByName(TAB.versions);
+  const sh = ensureTab_(TAB.versions, VERSION_HEADERS);
+  if (!had) { try { sh.protect().setDescription('Saved versions of the back office settings. Use the back office to roll back.').setWarningOnly(true); } catch (err) { console.warn('Versions tab protection: ' + err.message); } }
+  if (sh.getLastRow() < 2) versionAdd_('Setup', 'Baseline', 'How things stood when versions began');
+}
+
+/** Called just before a portal change to a setting or a template: keeps a copy of how things stand, at most once an hour. */
+function autoVersion_(me) {
+  try {
+    const props = PropertiesService.getScriptProperties(), last = Number(props.getProperty('verAuto')) || 0, now = Date.now();
+    if (now - last < VERSION_AUTO_MS) return;
+    props.setProperty('verAuto', String(now));
+    versionAdd_(me ? me.name + ' <' + me.email + '>' : '', 'Automatic', 'Before a change' + (me ? ' by ' + me.name : ''));
+  } catch (err) { console.warn('automatic version failed: ' + (err && err.message)); }
+}
+
+/** One Versions row's Data, or null when it is missing or not JSON. */
+function versionData_(row) {
+  try { const d = JSON.parse(str_(row.Data)); return d && d.cfg ? d : null; } catch (err) { return null; }
+}
+
+/** What op load sends a Super Admin: the newest versions, each with what differs from now (not the copies themselves). */
+function versionsOut_(cfg) {
+  const now = snapshot_(cfg), nowTpl = {};
+  now.tpl.forEach(t => { nowTpl[nameKey_(t.name)] = t; });
+  return rowsIf_(TAB.versions).map(v => {
+    const d = versionData_(v);
+    if (!str_(v.ID).trim() || !d) return null;
+    const settings = ADMIN_CFG_KEYS.filter(k => d.cfg[k] !== undefined && d.cfg[k] !== now.cfg[k]).map(k => ({ key: k, then: d.cfg[k], now: now.cfg[k] }));
+    const templates = (d.tpl || []).filter(t => { const n = nowTpl[nameKey_(t.name)]; return !n || n.subject !== t.subject || n.body !== t.body; }).map(t => t.name);
+    return { id: str_(v.ID).trim(), saved: plain_(v.Saved), by: str_(v['Saved by']).replace(/\s*<.*>$/, ''), kind: str_(v.Kind), note: str_(v.Note), settings: settings, templates: templates, hasTemplates: !!d.tpl };
+  }).filter(Boolean).slice(-VERSION_SHOW).reverse();
+}
+
+/** op verSave { note } (Super Admin): keeps a copy of the settings and templates as they are now. */
+function verSave_(p, cfg, me) {
+  const id = versionAdd_(me.name + ' <' + me.email + '>', 'Saved', p.note || '');
+  audit_(me, 'Version saved', id, clean_(p.note, 200));
+  return { ok: true, versions: versionsOut_(cfg), message: 'Version ' + id + ' saved.' };
+}
+
+/** op verRestore { id } (Super Admin): every portal setting and every template in that version goes back to what it was then.
+    A copy of how things stand is kept first. A template that has since been deleted is added back; one made since is left alone. */
+function verRestore_(p, cfg, me) {
+  const id = str_(p.id).trim(), row = rowsIf_(TAB.versions).filter(v => str_(v.ID).trim() === id)[0], d = row ? versionData_(row) : null;
+  if (!id || !d) return { ok: false, error: 'invalid', message: 'That version is not there any more. Press Reload.' };
+  versionAdd_(me.name + ' <' + me.email + '>', 'Automatic', 'Before rolling back to ' + id);
+  const values = {};
+  let nSet = 0, nTpl = 0;
+  ADMIN_CFG_KEYS.forEach(key => {
+    if (d.cfg[key] === undefined) return;
+    const was = cfgText_(key, cfg[key]), want = String(d.cfg[key]);
+    if (was === want) return;
+    const chk = cfgCheck_(key, want);
+    cfgPut_(key, chk.ok ? chk.v : want);
+    nSet++; values[key] = want;
+    audit_(me, 'Setting rolled back', key, was + ' → ' + want);
+  });
+  if (d.tpl && d.tpl.length) {
+    const s = ensureTab_(TAB.tpl, TEMPLATE_HEADERS), H = headers_(s), cur = rows_(TAB.tpl);
+    d.tpl.forEach(t => {
+      let r = -1;
+      for (let i = 0; i < cur.length; i++) if (nameKey_(cur[i].Name) === nameKey_(t.name)) { r = i + 2; break; }
+      if (r > 0 && str_(cur[r - 2].Subject) === t.subject && str_(cur[r - 2].Body) === t.body) return;
+      if (r < 0) { s.appendRow(H.names.map(n => n === 'Name' ? cell_(t.name) : n === 'Notes' ? 'Brought back from version ' + id : '')); r = s.getLastRow(); }
+      if (H.col.Subject !== undefined) s.getRange(r, H.col.Subject + 1).setValue(cell_(t.subject));
+      if (H.col.Body !== undefined) s.getRange(r, H.col.Body + 1).setValue(cell_(t.body));
+      nTpl++;
+      audit_(me, 'Template rolled back', t.name, '');
+    });
+  }
+  if (nSet) recompute_();
+  const what = nSet + (nSet === 1 ? ' setting' : ' settings') + ' and ' + nTpl + (nTpl === 1 ? ' template' : ' templates');
+  audit_(me, 'Rolled back to a saved version', id, what + (d.tpl ? '' : '; that version holds no template wording'));
+  const fresh = config_();
+  return { ok: true, values: values, templates: plainRows_(TAB.tpl).filter(t => str_(t.Name).trim()), versions: versionsOut_(fresh),
+    message: nSet || nTpl ? 'Rolled back: ' + what + '.' : 'Everything already matched that version.' };
 }
 
 /** Run by the simple onEdit: one Audit row when someone changes Config, Admins or Defaults by hand in the Sheet, so the
