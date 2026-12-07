@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="admin.css?v=20261207b">
+<link rel="stylesheet" href="admin.css?v=20261207d">
 <script src="admin-theme.js?v=20261202"></script>
 </head>
 <body>
@@ -25,13 +25,14 @@
     <a class="btn sm ghost" href="#signin">Signing in</a>
     <a class="btn sm ghost" href="#levels">Who can do what</a>
     <a class="btn sm ghost" href="#share">Giving someone access</a>
+    <a class="btn sm ghost" href="#adding">Adding things</a>
     <a class="btn sm ghost" href="#history">Who changed what</a>
     <a class="btn sm ghost" href="#defaults">Resetting to the defaults</a>
   </nav>
 
   <section class="card glass">
     <h2>What it is</h2>
-    <p>The back office is the committee’s private page for the routine jobs: confirming payments, fixing a household, writing and sending emails to the family, answering requests, tracking money and changing settings. It works on a phone. Everything it does is saved in the reunion’s Google Sheet.</p>
+    <p>The back office is the committee’s private page for the routine jobs: confirming payments, adding or fixing a household, writing and sending emails to the family, answering requests, tracking money, keeping the schedule, family tree and posts up to date, and changing settings. It works on a phone. Everything it does is saved in the reunion’s Google Sheet.</p>
     <p>The address is <b>lewisfamilyroots.com/admin/</b>. It opens only for people on the committee list.</p>
   </section>
 
@@ -69,9 +70,20 @@
     <p>To take access away, press <kbd>Edit</kbd> beside the person and untick <b>Active</b>. It takes effect on their next click.</p>
   </section>
 
+  <section class="card glass" id="adding">
+    <h2>Adding things</h2>
+    <ul>
+      <li><b>A household</b> that registers by phone, on paper or in person: <kbd>Households</kbd>, then <kbd>+ Add household</kbd>. Fill in the names and who is coming, and press <kbd>Register this household</kbd>. Their fee and balance are worked out at once. With an email address, they get the registration email too.</li>
+      <li><b>The schedule, branches, names, the family tree and tree notes:</b> <kbd>Site data</kbd>, pick the tab, press <kbd>+ Add</kbd>. <kbd>Edit</kbd> changes a row and <kbd>✕</kbd> removes one. It shows on the website right away.</li>
+      <li><b>A story, tribute or listing</b> someone sent you: <kbd>Site data</kbd>, <kbd>Posts</kbd>, <kbd>+ Add a post</kbd>.</li>
+      <li><b>A payment, an expense, a contact or a request</b>: <kbd>+ Record a payment</kbd> under Payments, <kbd>+ Expense</kbd> under Money, <kbd>+ Add contact</kbd> under Emails, Contacts, and <kbd>+ New request</kbd> under Requests.</li>
+    </ul>
+    <p>Everything you add is written in History with your name. A Viewer cannot add anything.</p>
+  </section>
+
   <section class="card glass" id="history">
     <h2>Who changed what</h2>
-    <p>Open <kbd>History</kbd>. Every change made in the back office is listed with the person, the time, what they changed, and what it was before. You can search, pick one person, or look at one kind of change (settings, payments, households, emails, money, who can sign in). Sign-ins are listed too.</p>
+    <p>Open <kbd>History</kbd>. Every change made in the back office is listed with the person, the time, what they changed, and what it was before. You can search, pick one person, or look at one kind of change (settings, payments, households, emails, money, site data, who can sign in). Sign-ins are listed too.</p>
     <p>Changes typed straight into the Config, Admins or Defaults tabs of the Google Sheet are also listed, marked “in the Sheet”.</p>
     <p>Nobody can edit or delete History from the back office.</p>
   </section>

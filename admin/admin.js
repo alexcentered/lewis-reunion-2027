@@ -1,5 +1,5 @@
 /* Back office for the reunion committee (admin/). One page: sign in with an emailed code, then Dashboard, Payments,
-   Households, Emails, Requests, Money, Mail log, History and Settings. Everything is read from and written to the
+   Households, Emails, Requests, Money, Site data, Mail log, History and Settings. Everything is read from and written to the
    committee's Google Sheet through the Apps Script web app (window.LR.apiUrl, action "admin"); the backend checks the
    session and the Level (Admin or Viewer; the site owner is a Super Admin, which nobody else is shown) on every call and
    writes an Audit row for every change. History
@@ -21,7 +21,7 @@
   var TEXT = '︎';   // keeps the marks below as plain symbols, never picture emoji
   var VIEWS = [
     ['dash', 'Dashboard', '▦'], ['payments', 'Payments', '$'], ['households', 'Households', '⌂'], ['emails', 'Emails', '✉' + TEXT],
-    ['requests', 'Requests', '⇄'], ['money', 'Money', 'Σ'], ['mail', 'Mail log', '≡'], ['history', 'History', '↺'], ['settings', 'Settings', '⚙' + TEXT]
+    ['requests', 'Requests', '⇄'], ['money', 'Money', 'Σ'], ['data', 'Site data', '⊞'], ['mail', 'Mail log', '≡'], ['history', 'History', '↺'], ['settings', 'Settings', '⚙' + TEXT]
   ];
   var AUDIENCE_TEXT = {
     all: 'Every registered household', unpaid: 'Households with a balance', paid: 'Households paid in full',
@@ -353,7 +353,7 @@
     if (!main || !S.d) return;
     var r = route(), key = r.view + '/' + r.arg, y = key === lastRoute ? window.scrollY : 0;
     paintNav(r.view); paintSync();
-    var view = { dash: viewDash, payments: viewPayments, households: viewHouseholds, emails: viewEmails, requests: viewRequests, money: viewMoney, mail: viewMail, history: viewHistory, settings: viewSettings }[r.view];
+    var view = { dash: viewDash, payments: viewPayments, households: viewHouseholds, emails: viewEmails, requests: viewRequests, money: viewMoney, data: viewData, mail: viewMail, history: viewHistory, settings: viewSettings }[r.view];
     var out;
     try { out = view(r.arg); } catch (e) { out = h('div', { class: 'card glass' }, h('h2', null, 'This page hit a problem'), h('p', { class: 'muted' }, String(e && e.message || e))); if (window.console) console.error(e); }
     main.replaceChildren.apply(main, [].concat(out).filter(function (x) { return x != null && x !== false; }));
@@ -553,7 +553,8 @@
     }).sort(function (a, b) { return str(a.Last).localeCompare(str(b.Last)) || hhName(a).localeCompare(hhName(b)); });
     var totalPeople = shown.reduce(function (s, r) { return s + people(r).length; }, 0);
     return [
-      header('Households', plural(regs.length, 'household') + ' registered.'),
+      header('Households', plural(regs.length, 'household') + ' registered.', isAdmin() ? h('button', { class: 'btn pri', type: 'button', onclick: function () { S.f.hhAdd = !S.f.hhAdd; render(); } }, S.f.hhAdd ? 'Close' : '+ Add household') : null),
+      S.f.hhAdd && isAdmin() ? regAddForm() : null,
       h('div', { class: 'card glass' },
         h('div', { class: 'row', style: 'margin-bottom:10px' }, searchBox('hhSearch', 'Search name, email, ID, city, person'),
           S.d.lists.branches.length > 1 ? h('select', { class: 'in', style: 'max-width:200px', 'aria-label': 'Branch', onchange: function (e) { S.f.hhBranch = e.target.value; render(); } },
@@ -1072,7 +1073,7 @@
     if (arg === 'defaults') return viewDefaults();
     var cfg = S.d.cfg, admin = isAdmin(), nCh = changedKeys().length;
     return [
-      header('Settings', 'The Config tab, the people who can sign in here, and posts on the site. The family code and the site address stay in the Sheet.',
+      header('Settings', 'The Config tab and the people who can sign in here. The family code and the site address stay in the Sheet.',
         h('a', { class: 'btn', href: '#settings/defaults' }, 'Defaults and resets', nCh ? h('span', { class: 'badge warn', style: 'margin-left:8px' }, String(nCh)) : null)),
       admin && S.d.familyLink ? h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Family link'), h('span', { class: 'note' }, 'The link the committee shares with relatives. Changing the family code in the Sheet retires it.')),
         h('div', { class: 'row' }, h('div', { class: 'linkbox', style: 'flex:1' }, S.d.familyLink), h('button', { class: 'btn', type: 'button', onclick: function () { copy(S.d.familyLink); } }, 'Copy'))) : null,
@@ -1083,7 +1084,7 @@
       h('div', { class: 'card glass', style: 'margin-top:16px' }, h('h2', null, 'Read only'), h('dl', { class: 'kv' },
         ['email', 'siteUrl', 'mailFrom', 'mailFromName'].map(function (k) { return [h('dt', null, k), h('dd', null, str(cfg[k]) || '—')]; }))),
       admin ? adminsCard() : null,
-      postsCard()
+      h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Posts on the site'), h('span', { class: 'note' }, 'Adding, showing and hiding posts is under Site data.'), h('div', { class: 'acts' }, h('a', { class: 'btn sm', href: '#data/posts' }, 'Site data → Posts'))))
     ];
   }
 
@@ -1185,7 +1186,7 @@
   }
 
   /* ---------- History: who changed what ---------- */
-  var HIST_KINDS = [['changes', 'Changes'], ['settings', 'Settings and defaults'], ['people', 'Who can sign in'], ['payments', 'Payments'], ['households', 'Households'], ['emails', 'Emails'], ['money', 'Money'], ['signin', 'Sign-ins'], ['all', 'Everything']];
+  var HIST_KINDS = [['changes', 'Changes'], ['settings', 'Settings and defaults'], ['people', 'Who can sign in'], ['payments', 'Payments'], ['households', 'Households'], ['emails', 'Emails'], ['money', 'Money'], ['content', 'Site data'], ['signin', 'Sign-ins'], ['all', 'Everything']];
   function auditKind(a) {
     var x = low(a.Action);
     if (/^signed in/.test(x)) return 'signin';
@@ -1193,6 +1194,7 @@
     if (/admin|access|back office link/.test(x)) return 'people';
     if (/payment|receipt/.test(x)) return 'payments';
     if (/household|attendee|private link|registration/.test(x)) return 'households';
+    if (/^(agenda item|branch|name|person|tree note|post) /.test(x)) return 'content';
     if (/email|update|template|contact|draft|mail|queue/.test(x)) return 'emails';
     if (/expense|transfer|holder|budget/.test(x)) return 'money';
     return 'other';
@@ -1278,13 +1280,198 @@
   }
   function postsCard() {
     var list = S.d.entries;
-    return h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Posts on the site'), h('span', { class: 'note' }, 'Stories, tributes, the directory, photos and the marketplace. Hide one to take it (and its photo) off the site.')),
+    return h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Posts on the site'), h('span', { class: 'note' }, 'Stories, tributes, veterans, the directory, photos and the marketplace. Hide one to take it (and its photo) off the site.'),
+        isAdmin() ? h('div', { class: 'acts' }, h('button', { class: 'btn pri sm', type: 'button', onclick: function () { S.f.postAdd = !S.f.postAdd; render(); } }, S.f.postAdd ? 'Close' : '+ Add a post')) : null),
+      S.f.postAdd && isAdmin() ? postForm() : null,
       list.length ? h('div', { class: 'list' }, list.slice(0, 100).map(function (e) {
         var vis = yes(e.Visible), b = h('button', { class: 'btn sm' + (vis ? ' badb' : ' okb'), type: 'button' }, vis ? 'Hide' : 'Show');
         b.addEventListener('click', function () { act(b, 'entryVisible', { entryId: e['Entry ID'], visible: !vis }, { patch: function (res) { upsert(S.d.entries, res.entry); } }); });
         return h('div', { class: 'item' }, h('div', { class: 'item-h' }, pill(e.Type, 'plain'), h('b', null, str(e.Title) || '(untitled)'), h('span', { class: 'faint' }, [e['Posted by'], day(e.Posted)].filter(Boolean).join(' · ')),
           h('span', { class: 'right' }, vis ? pill('shown', 'ok') : pill('hidden', ''), isAdmin() ? b : null)), e.Body ? h('div', { class: 'meta pre' }, str(e.Body).slice(0, 240)) : null);
       })) : empty('No posts yet.'));
+  }
+
+  /* ---------- Site data (Agenda, Branches, Names, the family tree, Tree notes, Posts) ----------
+     The tabs the website reads that have no screen of their own. The column list for each comes from the backend
+     (lists.dataTabs, DATA_TABS in Code.gs), so a column added there shows up here. Every add, change and removal is in History. */
+  var DATA_ORDER = ['agenda', 'branches', 'names', 'people', 'treeNotes', 'posts'];
+  var DATA_HELP = {
+    agenda: 'The schedule on the Reunion page. Rows with the same Day and Date make one day, in the order they are listed here.',
+    branches: 'The branch list on the Register form and the family page. One row per child of the founders; Line groups them.',
+    names: 'Names on the family page, with a note and the question to ask relatives.',
+    people: 'The family tree. Parents and Partners hold IDs from this list. Leave ID blank and the next one (p1, p2, …) is given.',
+    treeNotes: 'Notes shown beside the family tree.',
+    posts: ''
+  };
+  var COL_NOTE = {
+    agenda: { Day: 'Such as Friday. Rows with the same Day and Date are one day.', Date: 'As it should read, such as July 2', Time: 'Such as 2:00 PM' },
+    branches: { Line: 'The founders’ line this branch belongs to', Child: 'The child the branch is named for' },
+    people: { ID: 'Blank gives the next one', Born: 'As it should read, such as 1931', Parents: 'IDs, separated by commas', Partners: 'IDs, separated by commas', Order: 'Left to right among brothers and sisters. Blank puts them last.' }
+  };
+  var DATA_LONG = { Note: 1, Question: 1, Story: 1 };
+  function dataSpec(k) { return (S.d.lists.dataTabs || {})[k] || null; }
+  function dataRows(k) { return (S.d.data && S.d.data[k]) || []; }
+  function dataMatch(spec, row) { var m = {}; spec.cols.forEach(function (c) { m[c] = row[c] == null ? '' : row[c]; }); return m; }
+  function personName(id) { var p = dataRows('people').filter(function (x) { return str(x.ID).trim() === id; })[0]; return p ? str(p.Name) : '?'; }
+  function idsText(v) { return str(v).split(',').map(function (x) { return x.trim(); }).filter(Boolean).map(function (id) { return id + ' (' + personName(id) + ')'; }).join(', '); }
+  function viewData(arg) {
+    var cur = DATA_ORDER.indexOf(arg) >= 0 ? arg : 'agenda';
+    var nav = h('div', { class: 'chips', role: 'group', 'aria-label': 'Tab', style: 'margin-bottom:14px' }, DATA_ORDER.map(function (k) {
+      var spec = dataSpec(k), n = k === 'posts' ? (S.d.entries || []).length : dataRows(k).length;
+      return h('a', { class: 'chip', href: '#data/' + k, 'aria-pressed': String(k === cur) }, k === 'posts' ? 'Posts' : spec ? spec.label : k, h('span', { class: 'n' }, String(n)));
+    }));
+    var head = header('Site data', 'What the website shows, straight from the Sheet: the schedule, branches, names, the family tree and posts. Add, change or remove a row here; History keeps every change.');
+    if (cur === 'posts') return [head, nav, postsCard()];
+    return [head, nav].concat(dataCard(cur));
+  }
+  function dataCard(k) {
+    var spec = dataSpec(k);
+    if (!spec) return h('div', { class: 'card glass' }, empty('This page is out of date. Press Reload.'));
+    var rows = dataRows(k), q = low(S.f['dq:' + k]), ed = S.f.dEdit && S.f.dEdit.tab === k ? S.f.dEdit.row : null;
+    var shown = rows.filter(function (r) { return !q || spec.cols.map(function (c) { return str(r[c]); }).join(' ').toLowerCase().indexOf(q) >= 0; });
+    var cols = spec.cols.filter(function (c) { return k !== 'people' || ['ID', 'Name', 'Born', 'Place', 'Parents', 'Partners'].indexOf(c) >= 0; });
+    var editRow = ed && ed !== 'new' ? rows.filter(function (r) { return r._row === ed; })[0] : null;
+    return [
+      ed && isAdmin() ? dataForm(k, spec, ed === 'new' ? null : editRow) : null,
+      h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, spec.label), h('span', { class: 'note' }, DATA_HELP[k] || ''),
+        isAdmin() ? h('div', { class: 'acts' }, h('button', { class: 'btn pri sm', type: 'button', onclick: function () { S.f.dEdit = { tab: k, row: 'new' }; render(); window.scrollTo(0, 0); } }, '+ Add')) : null),
+        rows.length > 8 ? h('div', { class: 'row', style: 'margin-bottom:10px' }, searchBox('dq:' + k, 'Search ' + spec.label.toLowerCase())) : null,
+        shown.length ? h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, cols.concat(['']).map(function (c) { return h('th', null, c); }))),
+          h('tbody', null, shown.map(function (r) {
+            return h('tr', { class: ed === r._row ? 'sel' : null }, cols.map(function (c, i) {
+              var v = c === 'Parents' || c === 'Partners' ? idsText(r[c]) : str(r[c]);
+              return td(c, v.length > 140 ? v.slice(0, 140) + '…' : v, i === 0 ? 'first' : null);
+            }), td('', isAdmin() ? h('span', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' },
+              h('button', { class: 'btn sm', type: 'button', onclick: function () { S.f.dEdit = { tab: k, row: r._row }; render(); window.scrollTo(0, 0); } }, 'Edit'),
+              dataRemoveBtn(k, spec, r)) : null));
+          })))) : empty(rows.length ? 'Nothing matches.' : 'Nothing on the ' + spec.tab + ' tab yet.' + (isAdmin() ? ' Press + Add.' : '')))
+    ];
+  }
+  function dataRemoveBtn(k, spec, r) {
+    var b = h('button', { class: 'btn sm ghost', type: 'button', title: 'Remove', 'aria-label': 'Remove' }, '✕');
+    b.addEventListener('click', function () {
+      var what = spec.title.map(function (c) { return str(r[c]).trim(); }).filter(Boolean).join(' · ') || 'this row';
+      ask('Remove ' + what + '?', 'It comes off the ' + spec.tab + ' tab and the website. History keeps what it said, so it can be typed back.', 'Remove', 'badb').then(function (ok) {
+        if (!ok) return;
+        act(b, 'dataRemove', { tab: k, item: { _row: r._row, match: dataMatch(spec, r) } }, { ok: 'Removed.', patch: function () {
+          S.d.data[k] = dataRows(k).filter(function (x) { return x._row !== r._row; }).map(function (x) { return x._row > r._row ? Object.assign({}, x, { _row: x._row - 1 }) : x; });
+          if (S.f.dEdit && S.f.dEdit.tab === k) S.f.dEdit = null;
+        } });
+      });
+    });
+    return b;
+  }
+  function dataForm(k, spec, r) {
+    var key = 'd:' + k + ':' + (r ? r._row : 'new') + ':', b = h('button', { class: 'btn pri', type: 'button' }, r ? 'Save changes' : 'Add');
+    function close() { S.f.dEdit = null; clearDraft(key); render(); }
+    var inputs = {};
+    var fields = spec.cols.map(function (c) {
+      var init = r ? str(r[c]) : '', el, listId = null;
+      if (DATA_LONG[c]) el = area(key + c, init, { rows: c === 'Story' ? 6 : 3 });
+      else {
+        if ((k === 'agenda' && c === 'Day') || (k === 'branches' && c === 'Line') || (k === 'agenda' && c === 'Where')) listId = 'dl-' + k + '-' + c.toLowerCase();
+        el = input(key + c, init, { list: listId, inputmode: c === 'Order' ? 'numeric' : null, placeholder: k === 'people' && c === 'ID' && !r ? 'p' + (dataRows('people').length + 1) : null });
+      }
+      inputs[c] = el;
+      var extra = null;
+      if (listId) {
+        var seen = []; dataRows(k).forEach(function (x) { var v = str(x[c]).trim(); if (v && seen.indexOf(v) < 0) seen.push(v); });
+        extra = h('datalist', { id: listId }, seen.map(function (v) { return h('option', { value: v }); }));
+      }
+      if (k === 'people' && (c === 'Parents' || c === 'Partners')) {
+        var me = r ? str(r.ID).trim() : '';
+        extra = h('select', { class: 'in', style: 'margin-top:6px', 'aria-label': 'Add to ' + c, onchange: function (e) {
+          var id = e.target.value; if (!id) return;
+          var cur = str(el.value).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+          if (cur.indexOf(id) < 0) cur.push(id);
+          el.value = cur.join(', '); S.draft[key + c] = el.value; e.target.value = '';
+        } }, h('option', { value: '' }, '+ Pick someone…'), dataRows('people').filter(function (x) { return str(x.ID).trim() && str(x.ID).trim() !== me; })
+          .map(function (x) { return h('option', { value: str(x.ID).trim() }, str(x.Name) + ' (' + str(x.ID).trim() + ')'); }));
+      }
+      var note = (COL_NOTE[k] || {})[c];
+      return h('label', { class: 'f' + (DATA_LONG[c] ? ' wide' : '') }, h('span', { class: 'l' }, c + (spec.need && spec.need.indexOf(c) >= 0 ? ' *' : '')), el, extra, note ? h('span', { class: 'note' }, note) : null);
+    });
+    b.addEventListener('click', function () {
+      var item = {};
+      spec.cols.forEach(function (c) { item[c] = val(key + c, r ? str(r[c]) : ''); });
+      if (r) { item._row = r._row; item.match = dataMatch(spec, r); }
+      act(b, 'dataSave', { tab: k, item: item }, { ok: r ? 'Saved.' : 'Added.', patch: function (res) {
+        if (!S.d.data[k]) S.d.data[k] = [];
+        upsert(S.d.data[k], res.item); clearDraft(key); S.f.dEdit = null;
+      } });
+    });
+    return h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, (r ? 'Change: ' : 'Add to ') + spec.label), h('span', { class: 'note' }, 'Goes on the ' + spec.tab + ' tab and the website as soon as it is saved.'),
+      h('div', { class: 'acts' }, h('button', { class: 'btn sm ghost', type: 'button', onclick: close }, 'Cancel'))),
+      h('div', { class: 'form' }, fields), h('div', { class: 'row end', style: 'margin-top:12px' }, b));
+  }
+  var POST_TYPES = { story: 'Story', memoriam: 'In memoriam (tribute)', veteran: 'Veteran', directory: 'Directory (family business or service)', market: 'Marketplace' };
+  function postForm() {
+    var k = 'post:new:', types = (S.d.lists.entryTypes || []).filter(function (t) { return t !== 'photo'; });
+    var b = h('button', { class: 'btn pri', type: 'button' }, 'Add the post');
+    b.addEventListener('click', function () {
+      var e = { Type: val(k + 'Type', types[0]), Title: val(k + 'Title', ''), Subtitle: val(k + 'Subtitle', ''), Meta: val(k + 'Meta', ''), Body: val(k + 'Body', ''),
+        Contact: val(k + 'Contact', ''), 'Posted by': val(k + 'by', S.me.name), Visible: val(k + 'Visible', true) };
+      act(b, 'entryAdd', { entry: e }, { ok: 'Posted.', patch: function (res) { S.d.entries.unshift(res.entry); clearDraft(k); S.f.postAdd = false; } });
+    });
+    return h('div', { style: 'margin:6px 0 16px;padding:14px;border:1px solid var(--line);border-radius:var(--radius-sm)' },
+      h('div', { class: 'form' },
+        field('Kind of post', select(k + 'Type', types[0], types.map(function (t) { return [t, POST_TYPES[t] || t]; }))),
+        field('Title', input(k + 'Title', ''), 'The name: of the person, the business or the story'),
+        field('Subtitle', input(k + 'Subtitle', ''), 'Such as the years, the branch or the trade'),
+        field('Meta', input(k + 'Meta', ''), 'A short line, such as a place or a price'),
+        field('Words', area(k + 'Body', '', { rows: 6 }), null, true),
+        field('Contact', input(k + 'Contact', ''), 'Phone, email or website, for the directory and marketplace'),
+        field('Posted by', input(k + 'by', S.me.name), 'Who it is from, as the family will see it')),
+      h('div', { class: 'row', style: 'margin-top:12px' }, check(k + 'Visible', true, 'Show it on the site now'), h('span', { class: 'note' }, 'Photos are added from the website.'), h('span', { class: 'spacer' }), b));
+  }
+
+  /* ---------- Households: add one (registered by phone, on paper, in person) ---------- */
+  function regAddForm() {
+    var k = 'hhnew:', akey = 'hhnew:att';
+    var list = S.draft[akey] || (S.draft[akey] = [{ name: '', band: 'a23', age: '', shirt: '', diet: '' }]);
+    var fields = [['First', 'First name *'], ['Middle', 'Middle'], ['Last', 'Last name *'], ['Preferred', 'Goes by'], ['Email', 'Email'], ['Phone', 'Phone'], ['City', 'City'], ['State', 'State'],
+      ['Branch', 'Branch'], ['Parents', 'Parents'], ['Grandparent', 'Grandparent'], ['Spouse', 'Spouse'], ['Lodging', 'Lodging'], ['Arrive', 'Arrive'], ['Depart', 'Depart']];
+    var dayKeys = Object.keys(S.d.lists.days || {});
+    var b = h('button', { class: 'btn pri', type: 'button' }, 'Register this household');
+    b.addEventListener('click', function () {
+      var reg = {};
+      fields.forEach(function (f) { reg[f[0]] = val(k + f[0], ''); });
+      reg.Needs = val(k + 'Needs', ''); reg['Show on list'] = val(k + 'show', true) ? 'Yes' : 'No'; reg['Mail opt-out'] = val(k + 'optout', false) ? 'Yes' : '';
+      var days = dayKeys.filter(function (dk) { return val(k + 'day:' + dk, true); });
+      var att = list.filter(function (p) { return str(p.name).trim(); }).map(function (p) { return { name: p.name, band: p.band, age: p.age, shirt: p.shirt, diet: p.diet }; });
+      act(b, 'regAdd', { reg: reg, days: days, attendees: att, sendLink: !!str(reg.Email).trim() && val(k + 'send', true) }, { patch: function (res) {
+        S.d.regs.push(res.reg); clearDraft(k); S.f.hhAdd = false;
+        if (str(res.reg.Branch).trim() && S.d.lists.branches.indexOf(res.reg.Branch) < 0) S.d.lists.branches.push(res.reg.Branch);
+      }, after: function (res) { go('#households/' + encodeURIComponent(res.reg['Household ID'])); } });
+    });
+    var branchOpts = [];
+    dataRows('branches').forEach(function (x) { var c = str(x.Child).trim(); if (c && branchOpts.indexOf(c) < 0) branchOpts.push(c); });
+    S.d.lists.branches.forEach(function (c) { if (branchOpts.indexOf(c) < 0) branchOpts.push(c); });
+    var rows = list.map(function (p, i) {
+      function upd(key) { return function (e) { list[i][key] = e.target.value; }; }
+      var bandSel = h('select', { class: 'in', 'aria-label': 'Age group', onchange: function (e) { list[i].band = e.target.value; } }, bands().map(function (bd) { return h('option', { value: bd.key, selected: bandKey(p.band, p.age) === bd.key }, bd.label); }));
+      return h('div', { class: 'att' },
+        h('input', { class: 'in nm', value: p.name, placeholder: 'Name', 'aria-label': 'Name', oninput: upd('name') }), bandSel,
+        h('input', { class: 'in', value: p.age, placeholder: 'Age', 'aria-label': 'Age', inputmode: 'numeric', oninput: function (e) { list[i].age = e.target.value; list[i].band = bandKey(list[i].band, list[i].age); bandSel.value = list[i].band; } }),
+        h('input', { class: 'in', value: p.shirt, placeholder: 'Shirt', 'aria-label': 'Shirt size', oninput: upd('shirt') }),
+        h('input', { class: 'in', value: p.diet, placeholder: 'Diet', 'aria-label': 'Dietary need', oninput: upd('diet') }),
+        h('button', { class: 'btn sm ghost', type: 'button', title: 'Remove', 'aria-label': 'Remove ' + (p.name || 'person'), onclick: function () { list.splice(i, 1); render(); } }, '✕'));
+    });
+    return h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Add a household'),
+      h('span', { class: 'note' }, 'For a family that registers by phone, on paper or in person. It goes on Registrations exactly as if they had used the website, and the balance is worked out.'),
+      h('div', { class: 'acts' }, h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { S.f.hhAdd = false; clearDraft(k); render(); } }, 'Cancel'))),
+      h('div', { class: 'form' }, fields.map(function (f) {
+        var t = f[0] === 'Arrive' || f[0] === 'Depart' ? 'date' : f[0] === 'Email' ? 'email' : f[0] === 'Phone' ? 'tel' : 'text';
+        return field(f[1], input(k + f[0], '', { type: t, list: f[0] === 'Branch' ? 'dl-hh-branch' : null }), f[0] === 'Email' ? 'Optional. With none, the household gets no emails.' : null);
+      }), h('datalist', { id: 'dl-hh-branch' }, branchOpts.map(function (v) { return h('option', { value: v }); })),
+      field('Days', h('div', { class: 'row' }, dayKeys.map(function (dk) { return check(k + 'day:' + dk, true, S.d.lists.days[dk]); })), null, true),
+      field('Other needs', area(k + 'Needs', ''), null, true)),
+      h('h3', { style: 'margin:16px 0 8px' }, 'Who is coming'),
+      h('div', { class: 'att h' }, h('span', null, 'Name'), h('span', null, 'Age group'), h('span', null, 'Age'), h('span', null, 'Shirt'), h('span', null, 'Diet'), h('span')),
+      rows, h('button', { class: 'btn sm', type: 'button', onclick: function () { list.push({ name: '', band: 'a23', age: '', shirt: '', diet: '' }); render(); } }, '+ Person'),
+      h('p', { class: 'note', style: 'margin-top:6px' }, 'Fees go by age on July 2, 2027. A typed age decides the group.'),
+      h('div', { class: 'row', style: 'margin-top:12px;gap:14px' }, check(k + 'show', true, 'Show on the family roll'), check(k + 'send', true, 'Email them the registration (when there is an email)'),
+        check(k + 'optout', false, 'No committee emails'), h('span', { class: 'spacer' }), b));
   }
 
   /* ---------- start ---------- */

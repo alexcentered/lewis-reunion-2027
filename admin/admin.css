@@ -264,3 +264,6 @@ dialog.dlg::backdrop { background: rgba(0,0,0,.55); -webkit-backdrop-filter: blu
   .search { max-width: none; }
 }
 @media print { .top, .nav, .btn, .acts { display: none !important; } .shell { display: block; } .glass { backdrop-filter: none; } }
+/* Site data: tab links styled as chips, and the row being edited */
+a.chip { text-decoration: none; display: inline-block; }
+.t tr.sel td { background: var(--line); }
