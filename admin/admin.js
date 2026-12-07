@@ -1017,7 +1017,7 @@
     ['Payment dates', [['firstPayment', 'First payment by'], ['secondPayment', 'Second payment by'], ['deadline', 'Balance due by']], 'The payment plan in emails. The website shows only the balance date.'],
     ['Ways to pay', [['zelle', 'Zelle'], ['cashapp', 'Cash App'], ['venmo', 'Venmo'], ['paypal', 'PayPal'], ['verifier', 'Who confirms payments']], 'Shown on My Registration and in the registration email.'],
     ['Hotel', [['roomBlock', 'Room block note']], 'Under the group-rate codes on the site and in the registration email.'],
-    ['Mail', [['notifyCommittee', 'Email the committee about each registration and request'], ['treasurerEmail', 'Treasurer (money report every Monday)']], null],
+    ['Mail', [['notifyCommittee', 'Email the committee about each registration and request'], ['notifyTo', 'Also send those to (addresses, commas between)'], ['treasurerEmail', 'Treasurer (money report every Monday)']], 'The heads-ups always go to the committee address; list anyone else who should get their own copy.'],
     ['Website', [['siteLive', 'Private links in email (site is live)'], ['openRegistration', 'Register without the family code']], 'Private links, Yes: registration emails carry each household’s private link; No: a plain receipt. Register without the family code, Yes: anyone with the website address can register; No: registering needs the family code. Family links and QR codes work either way.']
   ];
   function viewSettings() {

@@ -52,6 +52,7 @@ Rules: there must be exactly one SPF record and exactly one DMARC record on the 
    - `mailFromName`: `Lewis Family Reunion 2027`
    - `mailReplyTo`: blank means replies go to the `email` row
    - `notifyCommittee`: `Yes` to get an email on each new registration, `No` for quiet
+   - `notifyTo`: more addresses (commas between) that get their own copy of those emails, such as a committee member who does not read the shared inbox. Blank = the `email` row only
    Also check: `email` = `committee@lewisfamilyroots.com`, `siteUrl` = `https://lewisfamilyroots.com`, `siteLive` = `Yes` once registration opens.
 3. Run `setup` from the function menu. It creates MailQueue and Updates, appends `Receipt sent` to Payments and `Mail opt-out` to Registrations, installs the hourly `drainMailQueue` trigger, the daily `sendUpdates` trigger and the `onPaymentsEdit` trigger, and logs whether `BREVO_API_KEY` and `ANTHROPIC_API_KEY` are set and how many MailApp sends are left today. Approve the new permissions (external requests, triggers).
 4. Deploy, Manage deployments, pencil, New version, Deploy. Never "New deployment".
@@ -79,7 +80,7 @@ Sent instead of the link email while Config `siteLive` is not `Yes`. Subject: `Y
 Sent once when a Payments row is set to `Confirmed` or `Not received`. Subject: `Payment confirmed: Lewis Family Reunion 2027` or `We have not found your payment yet: Lewis Family Reunion 2027`. Contains: amount, method, date sent, reference; confirmed so far; remaining balance or "Fees to be announced"; a button to `siteUrl?c=<familyCode>#me`; the Family code; and "use the private link from your registration email, or choose Email my link on the My Registration page". It never carries the Registration code: only its hash is stored, and making a new one would log the cousin's phone out.
 
 **Committee notification** (`committeeEmail_`, kind `committee`)
-Sent to Config `email` on each new registration when `notifyCommittee` is `Yes`. Subject: `New registration: <Preferred or First> <Last>`. Lists household and ID, branch, adults, children, days, city and state, email, phone.
+Sent to Config `email`, and to each address in Config `notifyTo`, on each new registration when `notifyCommittee` is `Yes`. Each address gets its own email. Subject: `New registration: <Preferred or First> <Last>`. Lists household and ID, branch, adults, children, days, city and state, email, phone.
 
 **Committee update** (`updateEmail_`, kind `update`)
 One per household when an Updates row is approved and sent. Subject: the row's `Subject` (or `An update from the Lewis Family Reunion committee` if blank). Contains: `Hi <Preferred or First>,` (or `Hi cousin,`), the `Draft` as paragraphs, and the footer "You are getting this because your household is registered for the Lewis Family Reunion. To stop these updates, reply with the word STOP." A Contacts row (someone not registered) gets "You are getting this because the reunion committee has you on the Lewis family contact list. To stop these updates, reply with the word STOP." instead, and MailQueue shows `CONTACT` as its Household ID. No registration code ever; the family code only if the Draft uses `{{family link}}`. Always queued, never sent directly. Key `update:<ID>:<email>`. See "Committee Updates: how to send one".
