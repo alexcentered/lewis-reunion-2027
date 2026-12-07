@@ -183,6 +183,29 @@ table.t td .sub { display: block; color: var(--faint); font-size: .72rem; }
 .mf button:hover { color: var(--text); border-style: solid; }
 .linkbox { font-size: .78rem; padding: 9px 11px; border: 1px dashed var(--line-2); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 
+/* ---------- defaults and history ---------- */
+.cfgf .dline { margin-top: 5px; }
+.cfgf.diff .dline { color: var(--warn); }
+.cfgf.diff .in { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+table.t tr.diff td.first { box-shadow: inset 2px 0 0 var(--warn); }
+.difflist { margin: 10px 0 0; padding-left: 18px; font-size: .8rem; }
+.difflist li + li { margin-top: 4px; }
+.difflist b { color: var(--text); font-weight: 600; }
+
+/* ---------- the guide (guide.html) ---------- */
+.doc { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+.doc h1 { margin-bottom: 6px; }
+.doc .lead { color: var(--muted); margin-bottom: 22px; }
+.doc .card { margin-bottom: 16px; }
+.doc h2 { margin-bottom: 10px; }
+.doc p, .doc li { font-size: .86rem; line-height: 1.65; }
+.doc p + p, .doc ol, .doc ul { margin-top: 10px; }
+.doc ol, .doc ul { padding-left: 20px; }
+.doc li + li { margin-top: 6px; }
+.doc table.t td { vertical-align: top; }
+.doc .toc { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.doc kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 6px; font-family: inherit; font-size: .8em; white-space: nowrap; }
+
 /* ---------- sign-in cover, dialogs, toast ---------- */
 .cover { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .signin { width: min(420px, 100%); padding: 28px; box-shadow: var(--shadow); }
@@ -221,6 +244,9 @@ dialog.dlg::backdrop { background: rgba(0,0,0,.55); -webkit-backdrop-filter: blu
   body { font-size: 13px; }
   .top-in { padding: 8px 12px; gap: 8px; }
   .brand span { display: none; }
+  .guide-link { display: none !important; }
+  .top .lbl { display: none; }                         /* the top bar must fit 360 px: Reload is its arrow alone, */
+  .sync:not(:has(button)) { display: none; }           /* and "Synced 9:02 PM" gives way (Show latest stays) */
   .card { padding: 14px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile .v { font-size: 1.12rem; }

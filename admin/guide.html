@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin">
+<!-- A plain page: no data, no sign-in, no scripts but the one that sets the saved theme. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Back office guide · Lewis Family Reunion 2027</title>
+<link rel="icon" href="../assets/icon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="admin.css?v=20261207b">
+<script src="admin-theme.js?v=20261202"></script>
+</head>
+<body>
+<main class="doc">
+  <h1>Back office guide</h1>
+  <p class="lead">Lewis Family Reunion 2027 · for committee members. This page holds no family information, so it is safe to pass along.</p>
+
+  <nav class="toc" aria-label="On this page">
+    <a class="btn sm" href="./">Open the back office</a>
+    <a class="btn sm ghost" href="#signin">Signing in</a>
+    <a class="btn sm ghost" href="#levels">Who can do what</a>
+    <a class="btn sm ghost" href="#share">Giving someone access</a>
+    <a class="btn sm ghost" href="#history">Who changed what</a>
+    <a class="btn sm ghost" href="#defaults">Resetting to the defaults</a>
+  </nav>
+
+  <section class="card glass">
+    <h2>What it is</h2>
+    <p>The back office is the committee’s private page for the routine jobs: confirming payments, fixing a household, writing and sending emails to the family, answering requests, tracking money and changing settings. It works on a phone. Everything it does is saved in the reunion’s Google Sheet.</p>
+    <p>The address is <b>lewisfamilyroots.com/admin/</b>. It opens only for people on the committee list.</p>
+  </section>
+
+  <section class="card glass" id="signin">
+    <h2>Signing in</h2>
+    <ol>
+      <li>Open <a href="./">lewisfamilyroots.com/admin/</a>.</li>
+      <li>Type the email address the committee has for you and press <kbd>Email me a code</kbd>. If you see <kbd>Sign in with Google</kbd> and your address is a Google account, you can press that instead.</li>
+      <li>A 6-digit code arrives within a minute, from committee@lewisfamilyroots.com. Check spam if you do not see it. Type it in. It works once, for 10 minutes.</li>
+      <li>You stay signed in on that phone or computer for 7 days. <kbd>Sign out</kbd> ends it at once.</li>
+    </ol>
+    <p>If no code comes, your address is probably not on the list yet. Ask an Admin to add it.</p>
+  </section>
+
+  <section class="card glass" id="levels">
+    <h2>Who can do what</h2>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Level</th><th>What it can do</th></tr></thead>
+      <tbody>
+        <tr><td><b>Viewer</b></td><td>Look at everything. Change nothing.</td></tr>
+        <tr><td><b>Admin</b></td><td>Everything a Viewer can, and: confirm payments, change households, send emails, answer requests, record money, change settings, add or change Admins and Viewers, and reset anything to its default.</td></tr>
+        <tr><td><b>Super Admin</b></td><td>Everything an Admin can, and: decide what the defaults are, and add, change or switch off a Super Admin. An Admin cannot change or remove a Super Admin.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Your level shows beside your name at the top of the back office.</p>
+  </section>
+
+  <section class="card glass" id="share">
+    <h2>Giving someone access</h2>
+    <ol>
+      <li>In the back office, open <kbd>Settings</kbd> and scroll to <b>Who can sign in</b>.</li>
+      <li>Press <kbd>+ Add person</kbd>. Type their name and email, and choose Viewer or Admin.</li>
+      <li>Leave <b>Email them the link</b> ticked and press <kbd>Save</kbd>. They get an email with the link and how to sign in.</li>
+    </ol>
+    <p>You can also press <kbd>Copy link</kbd> there and send it yourself, by text or email. The link is the same for everyone and is safe to share: it does nothing for a person who is not on the list.</p>
+    <p>To take access away, press <kbd>Edit</kbd> beside the person and untick <b>Active</b>. It takes effect on their next click.</p>
+  </section>
+
+  <section class="card glass" id="history">
+    <h2>Who changed what</h2>
+    <p>Open <kbd>History</kbd>. Every change made in the back office is listed with the person, the time, what they changed, and what it was before. You can search, pick one person, or look at one kind of change (settings, payments, households, emails, money, who can sign in). Sign-ins are listed too.</p>
+    <p>Changes typed straight into the Config, Admins or Defaults tabs of the Google Sheet are also listed, marked “in the Sheet”.</p>
+    <p>Nobody can edit or delete History from the back office.</p>
+  </section>
+
+  <section class="card glass" id="defaults">
+    <h2>Resetting to the defaults</h2>
+    <p>The back office remembers what every setting and every email template was to begin with. Those are the defaults.</p>
+    <ul>
+      <li><b>One setting:</b> in <kbd>Settings</kbd>, a setting that has been changed says so, shows its default, and has a <kbd>Reset</kbd> button.</li>
+      <li><b>Everything at once:</b> in <kbd>Settings</kbd>, press <kbd>Defaults and resets</kbd>. You see each setting’s default beside what it is now and who last changed it. <kbd>Reset all settings to the defaults</kbd> puts them all back.</li>
+      <li><b>An email template:</b> open it under <kbd>Emails</kbd> and press <kbd>Reset to the default wording</kbd>.</li>
+      <li><b>How the page looks on your device</b> (the light or dark theme, your filters): <kbd>Defaults and resets</kbd>, then <kbd>Reset this device’s view</kbd>.</li>
+    </ul>
+    <p>Every reset is written in History, so it can be seen and undone. Changing a fee, or resetting one, works every household’s balance out again.</p>
+    <p>Only a Super Admin can change what the defaults are.</p>
+  </section>
+
+  <p class="note">Questions about the back office go to the committee: reply to any reunion email.</p>
+</main>
+</body>
+</html>

@@ -1,7 +1,9 @@
 /* Back office for the reunion committee (admin/). One page: sign in with an emailed code, then Dashboard, Payments,
-   Households, Emails, Requests, Money, Mail log and Settings. Everything is read from and written to the committee's
-   Google Sheet through the Apps Script web app (window.LR.apiUrl, action "admin"); the backend checks the session and
-   the Level (Admin or Viewer) on every call and writes an Audit row for every change.
+   Households, Emails, Requests, Money, Mail log, History and Settings. Everything is read from and written to the
+   committee's Google Sheet through the Apps Script web app (window.LR.apiUrl, action "admin"); the backend checks the
+   session and the Level (Super Admin, Admin or Viewer) on every call and writes an Audit row for every change. History
+   shows those rows: who changed what, and when. Settings, Defaults shows what every setting and template was to begin
+   with, puts any of them back, and lets a Super Admin move that baseline.
    Safety rules for this file: text from the Sheet is family-typed and is only ever put on the page with textContent
    (the h() helper below), never innerHTML; an email preview goes in a sandboxed frame with no scripts; the session token
    is kept in localStorage and sent only in the POST body. */
@@ -18,7 +20,7 @@
   var TEXT = '︎';   // keeps the marks below as plain symbols, never picture emoji
   var VIEWS = [
     ['dash', 'Dashboard', '▦'], ['payments', 'Payments', '$'], ['households', 'Households', '⌂'], ['emails', 'Emails', '✉' + TEXT],
-    ['requests', 'Requests', '⇄'], ['money', 'Money', 'Σ'], ['mail', 'Mail log', '≡'], ['settings', 'Settings', '⚙' + TEXT]
+    ['requests', 'Requests', '⇄'], ['money', 'Money', 'Σ'], ['mail', 'Mail log', '≡'], ['history', 'History', '↺'], ['settings', 'Settings', '⚙' + TEXT]
   ];
   var AUDIENCE_TEXT = {
     all: 'Every registered household', unpaid: 'Households with a balance', paid: 'Households paid in full',
@@ -76,7 +78,9 @@
   function daysSince(s) { var d = toDate(s); return d ? Math.floor((Date.now() - d.getTime()) / 864e5) : null; }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
-  function isAdmin() { return !!(S.me && S.me.level === 'Admin'); }
+  var SUPER = 'Super Admin';
+  function isSuper() { return !!(S.me && S.me.level === SUPER); }
+  function isAdmin() { return !!(S.me && (S.me.level === 'Admin' || S.me.level === SUPER)); }   // may change things
   function hhName(r) { return ((str(r.Preferred).trim() || str(r.First).trim()) + ' ' + str(r.Last).trim()).trim() || str(r['Household ID']); }
   function pill(text, tone) { return h('span', { class: 'pill' + (tone ? ' ' + tone : '') }, text); }
   function td(label, content, cls) { return h('td', { 'data-label': label, class: cls || null }, content); }
@@ -305,7 +309,7 @@
       }
     }
     draw(message, !!message);
-    app.replaceChildren(h('div', { class: 'cover' }, h('div', null, box, h('div', { class: 'row', style: 'justify-content:center;margin-top:14px' }, themeSwitch()))));
+    app.replaceChildren(h('div', { class: 'cover' }, h('div', null, box, h('div', { class: 'row', style: 'justify-content:center;margin-top:14px' }, themeSwitch(), h('a', { class: 'btn sm ghost', href: 'guide.html' }, 'How this works')))));
   }
 
   /* ---------- the frame: top bar, nav, main ---------- */
@@ -317,8 +321,9 @@
       h('header', { class: 'top glass' }, h('div', { class: 'top-in' },
         h('a', { class: 'brand', href: '#dash' }, h('b', null, 'LFR'), h('span', null, 'Back office')),
         h('span', { class: 'top-sp' }), syncEl,
-        h('button', { class: 'btn sm ghost', type: 'button', title: 'Load the latest from the Sheet', onclick: function () { load(false); } }, '↻ Reload'),
+        h('button', { class: 'btn sm ghost', type: 'button', title: 'Load the latest from the Sheet', 'aria-label': 'Reload', onclick: function () { load(false); } }, '↻', h('span', { class: 'lbl' }, 'Reload')),
         themeSwitch(),
+        h('a', { class: 'btn sm ghost guide-link', href: 'guide.html', target: '_blank', rel: 'noopener', title: 'How the back office works' }, 'Guide'),
         h('span', { class: 'who', title: S.me ? S.me.email : '' }, S.me ? S.me.name + ' · ' + S.me.level : ''),
         h('button', { class: 'btn sm', type: 'button', onclick: function () { signOut(); } }, 'Sign out'))),
       h('div', { class: 'shell' }, navEl, main));
@@ -347,7 +352,7 @@
     if (!main || !S.d) return;
     var r = route(), key = r.view + '/' + r.arg, y = key === lastRoute ? window.scrollY : 0;
     paintNav(r.view); paintSync();
-    var view = { dash: viewDash, payments: viewPayments, households: viewHouseholds, emails: viewEmails, requests: viewRequests, money: viewMoney, mail: viewMail, settings: viewSettings }[r.view];
+    var view = { dash: viewDash, payments: viewPayments, households: viewHouseholds, emails: viewEmails, requests: viewRequests, money: viewMoney, mail: viewMail, history: viewHistory, settings: viewSettings }[r.view];
     var out;
     try { out = view(r.arg); } catch (e) { out = h('div', { class: 'card glass' }, h('h2', null, 'This page hit a problem'), h('p', { class: 'muted' }, String(e && e.message || e))); if (window.console) console.error(e); }
     main.replaceChildren.apply(main, [].concat(out).filter(function (x) { return x != null && x !== false; }));
@@ -426,9 +431,9 @@
               h('span', { class: 'faint' }, day(r.Registered)), h('span', { class: 'right' }, pill(str(r.Status) || 'Registered', regTone(r.Status)))),
               h('div', { class: 'meta' }, h('span', null, plural(people(r).length, 'person', 'people')), r.Branch ? h('span', null, r.Branch) : null, h('span', { class: 'num' }, 'Due ' + money(r.Due))));
           })) : empty('Nobody has registered yet.'))),
-      h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Latest changes'), h('span', { class: 'note' }, 'From the Audit tab')),
+      h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Latest changes'), h('span', { class: 'note' }, 'Who changed what'), h('div', { class: 'acts' }, h('a', { class: 'btn sm', href: '#history' }, 'All history'))),
         d.audit.length ? h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, ['When', 'Who', 'What', 'Detail'].map(function (x) { return h('th', null, x); }))),
-          h('tbody', null, d.audit.slice(0, 12).map(function (a) {
+          h('tbody', null, d.audit.filter(function (a) { return auditKind(a) !== 'signin'; }).slice(0, 12).map(function (a) {
             return h('tr', null, td('When', when(a.When), 'first'), td('Who', str(a.Who).replace(/\s*<.*>$/, '')), td('What', [a.Action, a.Target ? h('span', { class: 'sub' }, a.Target) : null]), td('Detail', a.Detail));
           })))) : empty('No changes made in the back office yet.'))
     ];
@@ -697,7 +702,7 @@
       h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Templates'), isAdmin() ? h('div', { class: 'acts' }, h('a', { class: 'btn sm', href: '#emails/tpl/new' }, '+ New template')) : null),
         h('p', { class: 'note' }, 'Reusable emails. Pick one when you write an update. The two "Registration:" rows word the email families get when they register.'),
         h('div', { class: 'list' }, S.d.templates.map(function (t) {
-          return h('div', { class: 'item' }, h('div', { class: 'item-h' }, h('a', { href: '#emails/tpl/' + t._row }, t.Name), S.d.lists.tplReserved.indexOf(t.Name) >= 0 ? pill('registration email', '') : null), h('div', { class: 'meta' }, t.Subject || h('span', { class: 'faint' }, 'No subject'), t.Notes ? h('span', { class: 'faint' }, t.Notes) : null));
+          return h('div', { class: 'item' }, h('div', { class: 'item-h' }, h('a', { href: '#emails/tpl/' + t._row }, t.Name), S.d.lists.tplReserved.indexOf(t.Name) >= 0 ? pill('registration email', '') : null, tplChanged(t) ? pill('changed from default', 'warn') : null), h('div', { class: 'meta' }, t.Subject || h('span', { class: 'faint' }, 'No subject'), t.Notes ? h('span', { class: 'faint' }, t.Notes) : null));
         })))
     ];
   }
@@ -812,6 +817,19 @@
       if (t) { tp._row = t._row; tp.match = { Name: t.Name }; }
       act(b, 'tplSave', { template: tp }, { patch: function (res) { upsert(S.d.templates, res.template); clearDraft(k); }, after: function (res) { location.replace('#emails/tpl/' + res.template._row); }, ok: 'Template saved.' });
     });
+    var def = t ? tplDefault(t) : null, changed = t ? tplChanged(t) : false, ref = t ? { _row: t._row, match: { Name: t.Name } } : null;
+    var bReset = h('button', { class: 'btn', type: 'button' }, 'Reset to the default wording');
+    bReset.addEventListener('click', function () {
+      ask('Put this template back?', 'The subject and the email go back to the default wording. What is here now is replaced.', 'Reset').then(function (ok) {
+        if (ok) act(bReset, 'tplReset', ref, { patch: function (res) { upsert(S.d.templates, res.template); clearDraft(k); } });
+      });
+    });
+    var bDef = h('button', { class: 'btn', type: 'button' }, def ? 'Make this the default' : 'Save this as the default');
+    bDef.addEventListener('click', function () {
+      ask('Make this wording the default?', 'Reset will bring this template back to what is saved now. Save your changes first: the default is taken from the saved template, not from what is typed here.', 'Make it the default').then(function (ok) {
+        if (ok) act(bDef, 'tplDefault', ref, { patch: function (res) { S.d.defaults = res.defaults; } });
+      });
+    });
     return [
       header(isNew ? 'New template' : t.Name, reserved ? 'This row words the registration email. Its Household ID, codes, link, fees and hotel lines are added by the script.' : 'Use {{fields}} for each family’s details.', h('a', { class: 'btn', href: '#emails' }, '← Emails')),
       h('div', { class: 'card glass' }, h('div', { class: 'form' },
@@ -819,9 +837,14 @@
         reserved ? null : field('Subject', input(k + 'Subject', t ? str(t.Subject) : ''), null),
         field('Body', area(k + 'Body', t ? str(t.Body) : '', { class: 'in tall' }), reserved ? 'Leave blank to use the built-in wording.' : 'Fields: ' + S.d.lists.mergeFields.map(function (m) { return '{{' + m + '}}'; }).join(' '), true),
         field('Notes', input(k + 'Notes', t ? str(t.Notes) : ''), 'For the committee; never sent.', true)),
-        isAdmin() ? h('div', { class: 'row end', style: 'margin-top:12px' }, b) : null)
+        t ? h('p', { class: 'note', style: 'margin-top:12px' }, !def ? 'This template has no default yet, so it cannot be reset.' + (isSuper() ? '' : ' A Super Admin can save one.') :
+          changed ? 'This wording differs from the default (set by ' + whoShort(def.by) + (def.on ? ', ' + day(def.on) : '') + ').' : 'This wording is the default.') : null,
+        isAdmin() ? h('div', { class: 'row', style: 'margin-top:12px' }, t && def && changed ? bReset : null, t && isSuper() && (!def || changed) ? bDef : null, h('span', { class: 'spacer' }), b) : null)
     ];
   }
+  function tplDefault(t) { var d = S.d.defaults && S.d.defaults.tpl; return (d && d[low(t.Name).replace(/\s+/g, ' ')]) || null; }
+  function tplChanged(t) { var d = tplDefault(t); return !!d && (str(t.Subject) !== str(d.subject) || str(t.Body) !== str(d.body)); }
+  function whoShort(w) { return str(w).replace(/\s*<.*>$/, '') || 'setup'; }
   function contactsView() {
     var q = low(S.f.ctSearch), list = S.d.contacts.filter(function (c) { return !q || [c.First, c.Last, c.Email, c.Branch, c.Notes].join(' ').toLowerCase().indexOf(q) >= 0; });
     var editing = S.f.ctEdit;
@@ -1020,10 +1043,36 @@
     ['Mail', [['notifyCommittee', 'Email the committee about each registration and request'], ['notifyTo', 'Also send those to (addresses, commas between)'], ['treasurerEmail', 'Treasurer (money report every Monday)']], 'The heads-ups always go to the committee address; list anyone else who should get their own copy.'],
     ['Website', [['siteLive', 'Private links in email (site is live)'], ['openRegistration', 'Register without the family code']], 'Private links, Yes: registration emails carry each household’s private link; No: a plain receipt. Register without the family code, Yes: anyone with the website address can register; No: registering needs the family code. Family links and QR codes work either way.']
   ];
-  function viewSettings() {
-    var cfg = S.d.cfg, admin = isAdmin();
+  var CFG_LABELS = {};
+  CFG_GROUPS.forEach(function (g) { g[1].forEach(function (f) { CFG_LABELS[f[0]] = f[1]; }); });
+  var CFG_YN = ['siteLive', 'notifyCommittee', 'openRegistration'];
+  /* A setting as the text the defaults are kept in: Yes or No, a fee as a plain number, anything else trimmed. */
+  function cfgText(key, v) {
+    if (CFG_YN.indexOf(key) >= 0) return yes(v) ? 'Yes' : 'No';
+    var t = str(v).trim();
+    if (/^fee/.test(key) && t !== '' && !isNaN(Number(t.replace(/[$,\s]/g, '')))) t = String(Number(t.replace(/[$,\s]/g, '')));
+    return t;
+  }
+  function cfgDefault(key) { var d = S.d.defaults && S.d.defaults.cfg; return (d && d[key]) || null; }
+  function cfgChanged(key) { var d = cfgDefault(key); return !!d && cfgText(key, S.d.cfg[key]) !== str(d.value); }
+  function changedKeys() { return (S.d.lists.cfgKeys || []).filter(cfgChanged); }
+  function showVal(v) { return str(v) === '' ? '(blank)' : str(v); }
+  function setCfg(key, value) {
+    S.d.cfg[key] = value; delete S.draft['cfg:' + key];
+    if (/^fee/.test(key)) bands().forEach(function (bd) { if ({ a23: 'feeAdult', y16: 'feeYouth', c4: 'feeChild', i0: 'feeInfant' }[bd.key] === key) bd.fee = num(value); });
+  }
+  function resetCfg(btn, key) {
+    var d = cfgDefault(key), label = CFG_LABELS[key] || key;
+    ask('Reset ' + label + '?', 'It goes from ' + showVal(cfgText(key, S.d.cfg[key])) + ' back to the default, ' + showVal(d.value) + '.' + (/^fee/.test(key) ? ' Every household’s total and balance is worked out again.' : ''), 'Reset').then(function (ok) {
+      if (ok) act(btn, 'cfgReset', { key: key }, { patch: function (res) { setCfg(key, res.value); } });
+    });
+  }
+  function viewSettings(arg) {
+    if (arg === 'defaults') return viewDefaults();
+    var cfg = S.d.cfg, admin = isAdmin(), nCh = changedKeys().length;
     return [
-      header('Settings', 'The Config tab, the people who can sign in here, and posts on the site. The family code and the site address stay in the Sheet.'),
+      header('Settings', 'The Config tab, the people who can sign in here, and posts on the site. The family code and the site address stay in the Sheet.',
+        h('a', { class: 'btn', href: '#settings/defaults' }, 'Defaults and resets', nCh ? h('span', { class: 'badge warn', style: 'margin-left:8px' }, String(nCh)) : null)),
       admin && S.d.familyLink ? h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Family link'), h('span', { class: 'note' }, 'The link the committee shares with relatives. Changing the family code in the Sheet retires it.')),
         h('div', { class: 'row' }, h('div', { class: 'linkbox', style: 'flex:1' }, S.d.familyLink), h('button', { class: 'btn', type: 'button', onclick: function () { copy(S.d.familyLink); } }, 'Copy'))) : null,
       h('div', { class: 'grid2' }, CFG_GROUPS.map(function (g) {
@@ -1036,42 +1085,156 @@
       postsCard()
     ];
   }
+
+  /* ---------- Settings: defaults and resets ---------- */
+  function viewDefaults() {
+    var keys = S.d.lists.cfgKeys || [], ch = changedKeys(), admin = isAdmin(), sup = isSuper();
+    var bAll = h('button', { class: 'btn pri', type: 'button' }, 'Reset all settings to the defaults');
+    bAll.addEventListener('click', function () {
+      ask('Reset ' + plural(ch.length, 'setting') + '?', h('div', null, h('p', null, 'These go back to their defaults. Every household’s total and balance is worked out again.'),
+        h('ul', { class: 'difflist' }, ch.map(function (k) { return h('li', null, h('b', null, CFG_LABELS[k] || k), ': ' + showVal(cfgText(k, S.d.cfg[k])) + ' → ' + showVal(cfgDefault(k).value)); }))), 'Reset all').then(function (ok) {
+        if (ok) act(bAll, 'cfgResetAll', {}, { patch: function (res) { Object.keys(res.values || {}).forEach(function (k) { setCfg(k, res.values[k]); }); } });
+      });
+    });
+    var bAdopt = h('button', { class: 'btn', type: 'button' }, 'Make the current settings the defaults');
+    bAdopt.addEventListener('click', function () {
+      ask('Make the current settings the defaults?', h('div', null, h('p', null, 'From now on, Reset brings a setting back to what it is today. The old defaults stay in History.'),
+        ch.length ? h('ul', { class: 'difflist' }, ch.map(function (k) { return h('li', null, h('b', null, CFG_LABELS[k] || k), ': default ' + showVal(cfgDefault(k).value) + ' → ' + showVal(cfgText(k, S.d.cfg[k]))); })) : null), 'Make them the defaults').then(function (ok) {
+        if (ok) act(bAdopt, 'defAdopt', {}, { patch: function (res) { S.d.defaults = res.defaults; } });
+      });
+    });
+    var tpls = S.d.templates || [], tplCh = tpls.filter(tplChanged);
+    return [
+      header('Defaults and resets', 'What every setting and template was to begin with, what it is now, and who changed it.', h('a', { class: 'btn', href: '#settings' }, '← Settings')),
+      h('div', { class: 'tiles' },
+        tile('Settings changed', String(ch.length), 'of ' + keys.length + ' settings', null, ch.length ? 'warn' : 'ok'),
+        tile('Templates changed', String(tplCh.length), 'of ' + tpls.length + ' templates', null, tplCh.length ? 'warn' : 'ok'),
+        tile('Your access', S.me.level, sup ? 'You can change the defaults' : admin ? 'You can reset to the defaults' : 'View only')),
+      h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Settings'),
+        h('span', { class: 'note' }, 'The defaults live on the Defaults tab of the Sheet. Any Admin can reset to them. Only a Super Admin can change them.'),
+        h('div', { class: 'acts' }, sup && ch.length ? bAdopt : null, admin && ch.length ? bAll : null)),
+        h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, ['Setting', 'Default', 'Now', 'Last changed', ''].map(function (x) { return h('th', null, x); }))),
+          h('tbody', null, keys.map(function (k) {
+            var d = cfgDefault(k) || { value: '', by: '', on: '' }, now = cfgText(k, S.d.cfg[k]), diff = cfgChanged(k), last = S.d.cfgLast && S.d.cfgLast[k];
+            var bR = h('button', { class: 'btn sm', type: 'button' }, 'Reset'); bR.addEventListener('click', function () { resetCfg(bR, k); });
+            var bD = h('button', { class: 'btn sm ghost', type: 'button', title: 'Make what it is now the default' }, 'Make default');
+            bD.addEventListener('click', function () {
+              ask('Change the default for ' + (CFG_LABELS[k] || k) + '?', 'The default goes from ' + showVal(d.value) + ' to ' + showVal(now) + '.', 'Change the default').then(function (ok) {
+                if (ok) act(bD, 'defSet', { key: k }, { patch: function (res) { S.d.defaults.cfg[k] = res.def; } });
+              });
+            });
+            return h('tr', { class: diff ? 'diff' : null },
+              td('Setting', [CFG_LABELS[k] || k, h('span', { class: 'sub' }, k)], 'first'),
+              td('Default', [showVal(d.value), h('span', { class: 'sub' }, d.builtin ? 'built in' : 'set by ' + whoShort(d.by) + (d.on ? ', ' + day(d.on) : ''))]),
+              td('Now', diff ? [h('b', null, showVal(now)), ' ', pill('changed', 'warn')] : h('span', { class: 'faint' }, 'same')),
+              td('Last changed', last ? [whoShort(last.who) + ', ' + when(last.when), h('span', { class: 'sub' }, last.detail)] : h('span', { class: 'faint' }, '—')),
+              td('', diff && admin ? h('div', { class: 'row end' }, sup ? bD : null, bR) : null));
+          })))),
+        h('p', { class: 'note', style: 'margin-top:10px' }, 'The family code, the site address, the sender address and the photo folder are not here: they can only be changed in the Sheet.')),
+      h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'Email templates'), h('span', { class: 'note' }, 'Open a template to see its wording, reset it, or (Super Admin) make its wording the default.')),
+        tpls.length ? h('div', { class: 'list' }, tpls.map(function (t) {
+          var d = tplDefault(t), diff = tplChanged(t);
+          return h('div', { class: 'item' }, h('div', { class: 'item-h' }, h('a', { href: '#emails/tpl/' + t._row }, t.Name),
+            h('span', { class: 'right' }, !d ? pill('no default yet', '') : diff ? pill('changed', 'warn') : pill('default', 'ok'))),
+            d ? h('div', { class: 'meta' }, h('span', { class: 'faint' }, 'Default set by ' + whoShort(d.by) + (d.on ? ', ' + day(d.on) : ''))) : null);
+        })) : empty('No templates yet.')),
+      h('div', { class: 'card glass' }, h('div', { class: 'card-h' }, h('h2', null, 'This device'), h('span', { class: 'note' }, 'How the back office looks and what it remembers on this phone or computer. Nothing in the Sheet changes.')),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () {
+          store.set(TKEY, null); document.documentElement.removeAttribute('data-theme'); S.f = {}; S.draft = {}; S.preview = {};
+          shell(); render(); toast('This device is back to the defaults: automatic theme, no filters, nothing half typed.');
+        } }, 'Reset this device’s view')))
+    ];
+  }
+
+  /* ---------- History: who changed what ---------- */
+  var HIST_KINDS = [['changes', 'Changes'], ['settings', 'Settings and defaults'], ['people', 'Who can sign in'], ['payments', 'Payments'], ['households', 'Households'], ['emails', 'Emails'], ['money', 'Money'], ['signin', 'Sign-ins'], ['all', 'Everything']];
+  function auditKind(a) {
+    var x = low(a.Action);
+    if (/^signed in/.test(x)) return 'signin';
+    if (/setting|default|template reset/.test(x)) return 'settings';
+    if (/admin|access|back office link/.test(x)) return 'people';
+    if (/payment|receipt/.test(x)) return 'payments';
+    if (/household|attendee|private link|registration/.test(x)) return 'households';
+    if (/email|update|template|contact|draft|mail|queue/.test(x)) return 'emails';
+    if (/expense|transfer|holder|budget/.test(x)) return 'money';
+    return 'other';
+  }
+  function viewHistory() {
+    var all = S.d.audit || [], kind = S.f.hKind || 'changes', who = S.f.hWho || '', q = low(S.f.hSearch);
+    var people = []; all.forEach(function (a) { var w = whoShort(a.Who); if (a.Who && people.indexOf(w) < 0) people.push(w); });
+    people.sort(function (a, b) { return a.localeCompare(b); });
+    var rows = all.filter(function (a) {
+      var k = auditKind(a);
+      if (kind === 'changes' ? k === 'signin' : kind !== 'all' && k !== kind) return false;
+      if (who && whoShort(a.Who) !== who) return false;
+      return !q || [a.Who, a.Action, a.Target, a.Detail].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    var shown = rows.slice(0, S.f.hMore ? rows.length : 100);
+    return [
+      header('History', 'Every change made in the back office, and every sign-in: who, when and what. Changes typed straight into the Config, Admins and Defaults tabs of the Sheet are listed too.'),
+      h('div', { class: 'card glass' },
+        h('div', { class: 'row', style: 'margin-bottom:10px;gap:10px' }, searchBox('hSearch', 'Search the history'),
+          h('select', { class: 'in', style: 'max-width:220px', 'aria-label': 'Person', onchange: function (e) { S.f.hWho = e.target.value; render(); } }, h('option', { value: '' }, 'Everyone'), people.map(function (p) { return h('option', { value: p, selected: p === who }, p); }))),
+        h('div', { style: 'margin-bottom:12px' }, chips('hKind', HIST_KINDS, 'changes')),
+        shown.length ? h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, ['When', 'Who', 'What', 'Detail'].map(function (x) { return h('th', null, x); }))),
+          h('tbody', null, shown.map(function (a) {
+            return h('tr', null, td('When', when(a.When), 'first'), td('Who', [whoShort(a.Who), a.Level ? h('span', { class: 'sub' }, a.Level) : null]),
+              td('What', [a.Action, a.Target ? h('span', { class: 'sub' }, a.Target) : null]), td('Detail', h('span', { class: 'pre' }, str(a.Detail))));
+          })))) : empty(all.length ? 'Nothing matches.' : 'No changes made in the back office yet.'),
+        h('div', { class: 'row', style: 'margin-top:12px' },
+          h('span', { class: 'note' }, 'Showing ' + shown.length + ' of ' + rows.length + (S.d.auditTotal > all.length ? '. The newest ' + all.length + ' of ' + S.d.auditTotal + ' lines are loaded; the Audit tab in the Sheet has them all.' : '.')),
+          h('span', { class: 'spacer' }), rows.length > shown.length ? h('button', { class: 'btn sm', type: 'button', onclick: function () { S.f.hMore = true; render(); } }, 'Show all ' + rows.length) : null))
+    ];
+  }
   function copy(text) {
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied.'); }, function () { toast('Select the link and copy it.', true); });
   }
   function cfgField(key, label, value) {
-    var k = 'cfg:' + key, yn = key === 'siteLive' || key === 'notifyCommittee' || key === 'openRegistration', dateK = /deadline|Payment$/.test(key);
+    var k = 'cfg:' + key, yn = CFG_YN.indexOf(key) >= 0, dateK = /deadline|Payment$/.test(key);
     var el = yn ? select(k, yes(value) ? 'Yes' : 'No', ['Yes', 'No']) : input(k, str(value), { type: dateK ? 'date' : key === 'treasurerEmail' ? 'email' : 'text', inputmode: /^fee/.test(key) ? 'decimal' : null });
     var b = h('button', { class: 'btn sm', type: 'button' }, 'Save');
     b.addEventListener('click', function () {
       var v = val(k, yn ? (yes(value) ? 'Yes' : 'No') : str(value));
-      var doIt = function () { act(b, 'cfgSet', { key: key, value: v }, { patch: function (res) { S.d.cfg[key] = res.value; delete S.draft[k]; if (/^fee/.test(key)) bands().forEach(function (bd) { if ({ a23: 'feeAdult', y16: 'feeYouth', c4: 'feeChild', i0: 'feeInfant' }[bd.key] === key) bd.fee = num(res.value); }); }, ok: label + ' saved.' }); };
+      var doIt = function () { act(b, 'cfgSet', { key: key, value: v }, { patch: function (res) { setCfg(key, res.value); }, ok: label + ' saved.' }); };
       if (key === 'siteLive' || key === 'openRegistration' || /^fee/.test(key)) ask('Change ' + label + '?', key === 'siteLive' ? 'This changes what every new registration email says.' : key === 'openRegistration' ? (v === 'Yes' ? 'Anyone with the website address will be able to register. The family pages still need the family code.' : 'Registering will need the family code again. Family links and QR codes keep working.') : 'Every household’s total and balance is worked out again.', 'Change').then(function (ok) { if (ok) doIt(); }); else doIt();
     });
-    return h('div', { class: 'row', style: 'align-items:flex-end' }, h('div', { style: 'flex:1;min-width:0' }, field(label, el)), isAdmin() ? b : null);
+    var d = cfgDefault(key), diff = cfgChanged(key), last = S.d.cfgLast && S.d.cfgLast[key];
+    var bR = h('button', { class: 'btn sm ghost', type: 'button', title: 'Back to the default: ' + (d ? showVal(d.value) : '') }, 'Reset');
+    bR.addEventListener('click', function () { resetCfg(bR, key); });
+    var note = d ? (diff ? 'Changed. Default: ' + showVal(d.value) + (last ? '. Last changed by ' + whoShort(last.who) + ', ' + when(last.when) : '') : 'This is the default.') : null;
+    return h('div', { class: 'cfgf' + (diff ? ' diff' : '') },
+      h('div', { class: 'row', style: 'align-items:flex-end' }, h('div', { style: 'flex:1;min-width:0' }, field(label, el)), isAdmin() ? b : null, diff && isAdmin() ? bR : null),
+      note ? h('div', { class: 'note dline' }, note) : null);
   }
   function adminsCard() {
-    var editing = S.f.adEdit;
-    return h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Who can sign in'), h('span', { class: 'note' }, 'Admin: everything. Viewer: can look, cannot change. Untick Active to take access away at once.'),
+    var editing = S.f.adEdit, link = S.d.adminLink || location.origin + location.pathname;
+    return h('div', { class: 'card glass', style: 'margin-top:16px' }, h('div', { class: 'card-h' }, h('h2', null, 'Who can sign in'), h('span', { class: 'note' }, 'Super Admin: everything, and the defaults. Admin: everything else. Viewer: can look, cannot change. Untick Active to take access away at once.'),
       h('div', { class: 'acts' }, h('button', { class: 'btn sm pri', type: 'button', onclick: function () { S.f.adEdit = 'new'; render(); } }, '+ Add person'))),
+      h('div', { class: 'row', style: 'margin-bottom:12px' }, h('div', { class: 'linkbox', style: 'flex:1' }, link), h('button', { class: 'btn', type: 'button', onclick: function () { copy(link); } }, 'Copy link'), h('a', { class: 'btn ghost', href: 'guide.html', target: '_blank', rel: 'noopener' }, 'Guide')),
+      h('p', { class: 'note', style: 'margin:0 0 12px' }, 'Share this link with a committee member who needs the back office. It opens only for people on this list, so add them first. Ticking “Email them the link” sends it for you.'),
       editing ? adminForm(editing === 'new' ? null : S.d.admins.filter(function (a) { return a._row === editing; })[0]) : null,
       h('div', { class: 'tw' }, h('table', { class: 't cards' }, h('thead', null, h('tr', null, ['Name', 'Email', 'Level', 'Active', 'Last sign-in', ''].map(function (x) { return h('th', null, x); }))),
         h('tbody', null, S.d.admins.map(function (a) {
-          return h('tr', null, td('Name', a.Name, 'first'), td('Email', a.Email), td('Level', a.Level || 'Viewer'), td('Active', yes(a.Active) ? pill('active', 'ok') : pill('off', '')),
-            td('Last sign-in', a['Last login'] ? when(a['Last login']) : '—'), td('', h('button', { class: 'btn sm', type: 'button', onclick: function () { S.f.adEdit = a._row; render(); } }, 'Edit')));
+          var lv = adminLevel(a), locked = lv === SUPER && !isSuper();
+          return h('tr', null, td('Name', a.Name, 'first'), td('Email', a.Email), td('Level', lv === SUPER ? pill(SUPER, 'plain') : lv), td('Active', yes(a.Active) ? pill('active', 'ok') : pill('off', '')),
+            td('Last sign-in', a['Last login'] ? when(a['Last login']) : '—'),
+            td('', locked ? h('span', { class: 'faint', title: 'Only a Super Admin can change a Super Admin' }, 'locked') : h('button', { class: 'btn sm', type: 'button', onclick: function () { S.f.adEdit = a._row; render(); } }, 'Edit')));
         })))));
   }
+  function adminLevel(a) { var k = low(a.Level).replace(/[^a-z]/g, ''); return k === 'superadmin' ? SUPER : k === 'admin' ? 'Admin' : 'Viewer'; }
   function adminForm(a) {
-    var k = 'ad:' + (a ? a._row : 'new') + ':', b = h('button', { class: 'btn pri', type: 'button' }, 'Save');
+    var k = 'ad:' + (a ? a._row : 'new') + ':', b = h('button', { class: 'btn pri', type: 'button' }, 'Save'), lv0 = a ? adminLevel(a) : 'Viewer';
     b.addEventListener('click', function () {
-      var x = { Name: val(k + 'Name', a ? a.Name : ''), Email: val(k + 'Email', a ? a.Email : ''), Level: val(k + 'Level', a ? (a.Level || 'Viewer') : 'Viewer'), Active: val(k + 'Active', a ? yes(a.Active) : true), Notes: val(k + 'Notes', a ? str(a.Notes) : '') };
+      var x = { Name: val(k + 'Name', a ? a.Name : ''), Email: val(k + 'Email', a ? a.Email : ''), Level: val(k + 'Level', lv0), Active: val(k + 'Active', a ? yes(a.Active) : true), Notes: val(k + 'Notes', a ? str(a.Notes) : '') };
       if (a) { x._row = a._row; x.match = { Email: a.Email }; }
-      act(b, 'adminSave', { admin: x }, { patch: function (res) { upsert(S.d.admins, res.admin); clearDraft(k); S.f.adEdit = null; }, ok: 'Saved.' });
+      var send = function () { act(b, 'adminSave', { admin: x, invite: !!val(k + 'invite', !a) }, { patch: function (res) { upsert(S.d.admins, res.admin); clearDraft(k); S.f.adEdit = null; }, ok: 'Saved.' }); };
+      if (x.Level === SUPER && lv0 !== SUPER) ask('Make ' + (x.Name || 'this person') + ' a Super Admin?', 'A Super Admin can change the defaults, and add, change or switch off any Admin or Super Admin, you included.', 'Make Super Admin').then(function (ok) { if (ok) send(); });
+      else send();
     });
     return h('div', { style: 'margin:6px 0 16px;padding:14px;border:1px solid var(--line);border-radius:var(--radius-sm)' }, h('div', { class: 'form' },
       field('Name', input(k + 'Name', a ? a.Name : '')), field('Email', input(k + 'Email', a ? a.Email : '', { type: 'email' })),
-      field('Level', select(k + 'Level', a ? (a.Level || 'Viewer') : 'Viewer', S.d.lists.levels)), field('Notes', input(k + 'Notes', a ? str(a.Notes) : ''))),
-      h('div', { class: 'row', style: 'margin-top:12px' }, check(k + 'Active', a ? yes(a.Active) : true, 'Active'), h('span', { class: 'spacer' }),
+      field('Level', select(k + 'Level', lv0, S.d.lists.levels)), field('Notes', input(k + 'Notes', a ? str(a.Notes) : ''))),
+      h('div', { class: 'row', style: 'margin-top:12px' }, check(k + 'Active', a ? yes(a.Active) : true, 'Active'), check(k + 'invite', !a, a ? 'Email them the link again' : 'Email them the link'), h('span', { class: 'spacer' }),
         h('button', { class: 'btn ghost', type: 'button', onclick: function () { S.f.adEdit = null; clearDraft(k); render(); } }, 'Cancel'), b));
   }
   function postsCard() {

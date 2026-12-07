@@ -18,13 +18,13 @@
  * script rewrites after every edit (moneySummary_), and moneyReport() emails it to Config treasurerEmail every Monday.
  * Templates (section "templates"): reusable emails with {{fields}} for Updates rows, and two rows that word the registration email.
  * Admin portal (section "admin portal", at the end): the committee's back office at /admin/, signed in by an emailed code.
- * Tabs this file writes to: Registrations, Payments, Entries, Config, MailQueue, Updates, Templates, Contacts, Reviews, Admins, Audit,
+ * Tabs this file writes to: Registrations, Payments, Entries, Config, MailQueue, Updates, Templates, Contacts, Reviews, Admins, Audit, Defaults,
  * Requests and the money tabs (created by setup()).
  */
 
 const TAB = { reg: 'Registrations', pay: 'Payments', ent: 'Entries', cfg: 'Config', agenda: 'Agenda', branches: 'Branches', names: 'Names', people: 'People', treeNotes: 'Tree notes', mail: 'MailQueue', updates: 'Updates',
   holders: 'Holders', exp: 'Expenses', xfer: 'Transfers', budget: 'Budget', money: 'Money', tpl: 'Templates', contacts: 'Contacts', reviews: 'Reviews',
-  admins: 'Admins', audit: 'Audit', requests: 'Requests' };
+  admins: 'Admins', audit: 'Audit', requests: 'Requests', defaults: 'Defaults' };
 /* Mail layer constants. MAIL_RESERVE keeps a few MailApp sends back so the committee's own scripts never hit zero. */
 const MAIL_RESERVE = 5;
 const MAIL_HEADERS = ['Queued', 'To', 'Subject', 'Html', 'Text', 'Status', 'Attempts', 'Last error', 'Sent', 'Via', 'Key', 'Kind', 'Household ID'];
@@ -561,7 +561,10 @@ function onEdit(e) {
       fillPayments_(sh, Math.max(2, e.range.getRow()), e.range.getLastRow());
       recompute_();
     } else if (name === TAB.cfg || name === TAB.reg) {
+      if (name === TAB.cfg) sheetAudit_(e, sh, name);
       recompute_();
+    } else if (name === TAB.admins || name === TAB.defaults) {
+      sheetAudit_(e, sh, name);
     } else if ([TAB.exp, TAB.xfer, TAB.budget, TAB.holders].indexOf(name) >= 0) {
       moneySummary_();
     } else if (name === TAB.updates) {
@@ -787,7 +790,7 @@ function balances_() {
 /* Bump SETUP_VERSION whenever setup() learns something new (a tab, a column, a Config key, a trigger). A deployed Code.gs
    whose version the Script Properties have not seen runs setup() by itself, once, on the first back office visit or the
    next hourly mail run (ensureSetup_), so nobody has to remember "Run setup" after pasting or after an automatic deploy. */
-const SETUP_VERSION = '2026-12-07';
+const SETUP_VERSION = '2026-12-07b';
 
 /** Runs setup() once per SETUP_VERSION. Returns true when it ran. A failure is logged and retried after 10 minutes. */
 function ensureSetup_() {
@@ -823,6 +826,7 @@ function setup() {
   ensureTab_(TAB.reviews, REVIEW_HEADERS);
   adminTabs_();
   ensureConfigKeys_();
+  defaultsTab_();                               // after Config and Templates exist: an empty Defaults tab is filled from them
   const cfg = config_();
   const folder = photoFolder_(cfg);
   lockFolder_(folder);
@@ -2414,7 +2418,16 @@ function htmlEsc_(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;'
 const ADMIN_HEADERS = ['Name', 'Email', 'Level', 'Active', 'Last login', 'Notes'];
 const AUDIT_HEADERS = ['When', 'Who', 'Level', 'Action', 'Target', 'Detail'];
 const REQUEST_HEADERS = ['ID', 'Created', 'Source', 'From', 'Household ID', 'Area', 'Request', 'Status', 'Assigned to', 'Reply', 'Replied', 'Updated'];
-const ADMIN_LEVELS = ['Admin', 'Viewer'];
+const LEVEL_SUPER = 'Super Admin';    // everything an Admin does, plus: the Defaults, and adding or changing a Super Admin
+const ADMIN_LEVELS = [LEVEL_SUPER, 'Admin', 'Viewer'];
+/* Defaults (section "defaults", at the end): the baseline the back office can go back to. One row per setting the portal may
+   change (Type Setting, Key = the Config key) and two per template (Template subject, Template body, Key = its Name). setup
+   fills an empty tab from the Config and Templates tabs as they stand, so "the defaults" are the settings on the day this
+   shipped. Any Admin can put a setting or a template back to its default; only a Super Admin can change a default. */
+const DEFAULT_HEADERS = ['Type', 'Key', 'Default', 'Set by', 'Set on'];
+const DEF_SETTING = 'Setting', DEF_TPL_SUBJECT = 'Template subject', DEF_TPL_BODY = 'Template body';
+const AUDIT_KEEP = 500;              // Audit rows the portal loads for its History screen (the tab keeps them all)
+const CFG_SECRET_KEYS = ['familyCode', 'familyCodeAlso'];   // their values are never written to Audit
 const REQUEST_AREAS = ['Website', 'Emails', 'Registration', 'Money', 'Other'];
 const REQUEST_STATUSES = ['Open', 'In progress', 'Done', 'Won’t do'];
 const ADMIN_CODE_MINUTES = 10;       // a sign-in code works this long, once
@@ -2447,20 +2460,59 @@ function adminTabs_() {
     const c = headers_(sh).col.Active;
     if (c !== undefined) sh.getRange(2, c + 1, 99, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   }
-  dropdown_(sh, 'Level', ADMIN_LEVELS);
+  levelDropdown_(sh);
   const H = headers_(sh);
+  let me = '';
+  try { me = str_(Session.getEffectiveUser().getEmail()).trim().toLowerCase(); } catch (err) {}
   if (!rowsIf_(TAB.admins).some(r => str_(r.Email).trim())) {
-    let me = '';
-    try { me = Session.getEffectiveUser().getEmail(); } catch (err) {}
-    if (me) writeRow_(sh, H, firstEmptyRow_(sh, H), { Name: me.split('@')[0], Email: me.toLowerCase(), Level: 'Admin', Active: true, Notes: 'Added by setup' });
+    if (me) writeRow_(sh, H, firstEmptyRow_(sh, H), { Name: me.split('@')[0], Email: me, Level: LEVEL_SUPER, Active: true, Notes: 'Added by setup' });
   }
   ensureTab_(TAB.audit, AUDIT_HEADERS);
+  firstSuper_(sh, H, me);
   const req = ensureTab_(TAB.requests, REQUEST_HEADERS);
   dropdown_(req, 'Status', REQUEST_STATUSES);
   dropdown_(req, 'Area', REQUEST_AREAS);
 }
 
-/** The Active Admins row for this address: { index, name, email, level, admin }, or null. Level is Admin only when it says so. */
+/** The Level dropdown on Admins. A list from before Super Admin existed is replaced; any other rule set by hand is left alone. */
+function levelDropdown_(sh) {
+  const rg = colRange_(sh, 'Level');
+  if (!rg) return;
+  const v = rg.getCell(1, 1).getDataValidation();
+  if (v) {
+    let old = false;
+    try { old = v.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST && v.getCriteriaValues()[0].indexOf(LEVEL_SUPER) < 0; } catch (err) {}
+    if (!old) return;
+  }
+  rg.setDataValidation(SpreadsheetApp.newDataValidation().setAllowInvalid(true).requireValueInList(ADMIN_LEVELS, true).build());
+}
+
+/** Once per project: when nobody on Admins is a Super Admin, the person running setup (for an automatic setup that is the
+    owner of the script, because the web app runs as them) becomes one, if they are on the list. The superSeeded Script
+    Property stops this from ever happening again, so a later demotion in the Sheet stands. */
+function firstSuper_(sh, H, me) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('superSeeded')) return;
+  const rows = rowsIf_(TAB.admins);
+  if (rows.some(r => str_(r.Email).trim() && levelOf_(r.Level) === LEVEL_SUPER)) { props.setProperty('superSeeded', '1'); return; }
+  if (!me || H.col.Level === undefined) return;
+  for (let i = 0; i < rows.length; i++) {
+    if (str_(rows[i].Email).trim().toLowerCase() !== me) continue;
+    sh.getRange(i + 2, H.col.Level + 1).setValue(LEVEL_SUPER);
+    props.setProperty('superSeeded', '1');
+    audit_({ name: 'Setup', email: '', level: '' }, 'Super Admin set', me, 'The owner of the script became the first Super Admin');
+    return;
+  }
+}
+
+/** Admins "Level" as one of ADMIN_LEVELS. Anything that is not Admin or Super Admin (any capitals or spacing) is a Viewer. */
+function levelOf_(v) {
+  const k = nameKey_(v).replace(/[^a-z]/g, '');
+  return k === 'superadmin' ? LEVEL_SUPER : k === 'admin' ? 'Admin' : 'Viewer';
+}
+
+/** The Active Admins row for this address: { index, name, email, level, admin, super }, or null. admin is true for an Admin
+    and for a Super Admin (both may change things); super only for a Super Admin. */
 function adminFind_(email) {
   email = str_(email).trim().toLowerCase();
   const sh = SpreadsheetApp.getActive().getSheetByName(TAB.admins);
@@ -2469,8 +2521,8 @@ function adminFind_(email) {
   for (let i = 0; i < all.length; i++) {
     const r = {}; H.names.forEach((n, j) => { if (n) r[n] = all[i][j]; });
     if (str_(r.Email).trim().toLowerCase() !== email || !yes_(r.Active)) continue;
-    const level = nameKey_(r.Level) === 'admin' ? 'Admin' : 'Viewer';
-    return { index: i + 2, name: str_(r.Name).trim() || email.split('@')[0], email: email, level: level, admin: level === 'Admin' };
+    const level = levelOf_(r.Level);
+    return { index: i + 2, name: str_(r.Name).trim() || email.split('@')[0], email: email, level: level, admin: level !== 'Viewer', super: level === LEVEL_SUPER };
   }
   return null;
 }
@@ -2590,13 +2642,14 @@ function adminGoogle_(p, cfg) {
 function audit_(me, action, target, detail) {
   try {
     const sh = ensureTab_(TAB.audit, AUDIT_HEADERS), H = headers_(sh);
-    const data = { When: new Date(), Who: me ? me.name + ' <' + me.email + '>' : '', Level: me ? me.level : '', Action: action, Target: str_(target).slice(0, 200), Detail: str_(detail).slice(0, 1000) };
+    const data = { When: new Date(), Who: me ? (me.email ? me.name + ' <' + me.email + '>' : str_(me.name)) : '', Level: me ? me.level : '', Action: action, Target: str_(target).slice(0, 200), Detail: str_(detail).slice(0, 1000) };
     sh.appendRow(H.names.map(n => cell_(data[n] !== undefined ? data[n] : '')));
   } catch (err) { console.warn('audit failed: ' + (err && err.message)); }
 }
 
-/* Every portal action. write: changes something (refused for a Viewer, and audited). lock: runs inside locked_. Actions that
-   start their own lock (sendUpdates, drainMailQueue) or wait on the network (the AI draft) run outside it. */
+/* Every portal action. write: changes something (refused for a Viewer, and audited). super: only for a Super Admin. lock: runs
+   inside locked_. Actions that start their own lock (sendUpdates, drainMailQueue) or wait on the network (the AI draft) run
+   outside it. */
 const ADMIN_OPS = {
   load: { fn: (p, cfg, me) => adminLoad_(cfg, me) },
   updPreview: { fn: (p, cfg, me) => updPreview_(p, cfg, me) },
@@ -2622,6 +2675,12 @@ const ADMIN_OPS = {
   holderSave: { write: true, lock: true, fn: (p, cfg, me) => moneySave_(TAB.holders, p, cfg, me) },
   budgetSet: { write: true, lock: true, fn: (p, cfg, me) => budgetSet_(p, cfg, me) },
   cfgSet: { write: true, lock: true, fn: (p, cfg, me) => cfgSet_(p, cfg, me) },
+  cfgReset: { write: true, lock: true, fn: (p, cfg, me) => cfgReset_(p, cfg, me) },
+  cfgResetAll: { write: true, lock: true, fn: (p, cfg, me) => cfgResetAll_(p, cfg, me) },
+  tplReset: { write: true, lock: true, fn: (p, cfg, me) => tplReset_(p, cfg, me) },
+  defSet: { write: true, super: true, lock: true, fn: (p, cfg, me) => defSet_(p, cfg, me) },
+  defAdopt: { write: true, super: true, lock: true, fn: (p, cfg, me) => defAdopt_(p, cfg, me) },
+  tplDefault: { write: true, super: true, lock: true, fn: (p, cfg, me) => tplDefault_(p, cfg, me) },
   entryVisible: { write: true, lock: true, fn: (p, cfg, me) => entryVisible_(p, cfg, me) },
   adminSave: { write: true, lock: true, fn: (p, cfg, me) => adminSave_(p, cfg, me) }
 };
@@ -2633,6 +2692,7 @@ function adminHandle_(p, cfg) {
   const op = Object.prototype.hasOwnProperty.call(ADMIN_OPS, p.op) ? ADMIN_OPS[p.op] : null;
   if (!op) return { ok: false, error: 'unknown_op', message: 'This page is out of date. Please reload it.' };
   if (op.write && !me.admin) return { ok: false, error: 'level', message: 'Your access is view only. Ask an Admin to make this change.' };
+  if (op.super && !me.super) return { ok: false, error: 'level', message: 'Only a Super Admin can change the defaults.' };
   return op.lock ? locked_(() => op.fn(p, cfg, me)) : op.fn(p, cfg, me);
 }
 
@@ -2695,14 +2755,15 @@ function adminLoad_(cfg, me) {
     requests: plainRows_(TAB.requests).filter(r => str_(r.Request).trim()),
     holders: plainRows_(TAB.holders).filter(h => str_(h.Name).trim()), expenses: plainRows_(TAB.exp).filter(x => str_(x.What).trim() || num_(x.Amount) !== null),
     transfers: plainRows_(TAB.xfer).filter(x => num_(x.Amount) !== null), budget: plainRows_(TAB.budget).filter(b => str_(b.Category).trim()),
-    entries: ents.slice(-300).reverse(), mail: mailLog_(200), audit: auditRows.slice(-60).reverse(),
+    entries: ents.slice(-300).reverse(), mail: mailLog_(200), audit: auditRows.slice(-AUDIT_KEEP).reverse(), auditTotal: auditRows.length,
+    defaults: defaultsOut_(), cfgLast: cfgLast_(auditRows), adminLink: adminLink_(cfg),
     admins: me.admin ? plainRows_(TAB.admins).filter(a => str_(a.Email).trim()) : [],
     money: JSON.parse(JSON.stringify(moneyData_(cfg), (k, v) => k === 'Token hash' ? undefined : v)),
     cfg: cfgOut, familyLink: me.admin ? familyLink_(cfg) : '', hasAI: hasAI,
     lists: {
       audiences: UPDATE_AUDIENCES.filter(a => a !== 'test').concat(['test']), branches: branches, mergeFields: Object.keys(MERGE_FIELDS), householdFields: HOUSEHOLD_FIELDS,
       payMethods: PAY_METHODS, payStatuses: PAY_STATUSES, expenseStatuses: EXPENSE_STATUSES, requestAreas: REQUEST_AREAS, requestStatuses: REQUEST_STATUSES,
-      levels: ADMIN_LEVELS, cfgKeys: ADMIN_CFG_KEYS, regFields: ADMIN_REG_FIELDS, notes: CONFIG_NOTES,
+      levels: me.super ? ADMIN_LEVELS : ADMIN_LEVELS.filter(l => l !== LEVEL_SUPER), cfgKeys: ADMIN_CFG_KEYS, regFields: ADMIN_REG_FIELDS, notes: CONFIG_NOTES,
       bands: FEE_BANDS.map(b => ({ key: b.key, label: b.label, short: b.short, min: b.min, fee: num_(cfg[b.cfg]) })), days: DAY_LABELS,
       tplReserved: [TPL_REG_THANKS, TPL_REG_NEXT]
     }
@@ -3195,11 +3256,10 @@ function budgetSet_(p, cfg, me) {
 
 /* ---------- settings ---------- */
 
-/** op cfgSet { key, value }: one of ADMIN_CFG_KEYS, checked for its kind (fee, date, Yes/No, email), then the balances. */
-function cfgSet_(p, cfg, me) {
-  const key = String(p.key || '');
+/** A typed value for one of ADMIN_CFG_KEYS, checked for its kind (fee, date, Yes/No, email): { ok, v } or the refusal. */
+function cfgCheck_(key, value) {
   if (ADMIN_CFG_KEYS.indexOf(key) < 0) return { ok: false, error: 'invalid', message: 'That setting can only be changed in the Sheet.' };
-  let v = clean_(p.value, 500);
+  let v = clean_(value, 500);
   if (ADMIN_CFG_FEES.indexOf(key) >= 0 && v !== '') { const n = Number(v.replace(/[$,\s]/g, '')); if (!(n >= 0 && n < 10000)) return { ok: false, error: 'invalid', message: 'A fee is a number, such as 245, or 0 for free.' }; v = n; }
   if (ADMIN_CFG_DATES.indexOf(key) >= 0 && v !== '' && !isoDay_(v)) return { ok: false, error: 'invalid', message: 'A date should look like 2027-04-30.' };
   if (ADMIN_CFG_YESNO.indexOf(key) >= 0) v = yes_(v) ? 'Yes' : 'No';
@@ -3210,17 +3270,29 @@ function cfgSet_(p, cfg, me) {
     if (bad.length) return { ok: false, error: 'invalid', message: 'Not an email address: ' + bad.join(', ') + '. Separate addresses with commas.' };
     v = list.filter((a, i) => list.indexOf(a) === i).join(', ');
   }
+  return { ok: true, v: v };
+}
+/** Writes one Config value (a new row when the key has none) and returns what the cell held before, as text. */
+function cfgPut_(key, v) {
   const sh = sheet_(TAB.cfg), all = sh.getDataRange().getValues();
   let r = -1;
   for (let i = 1; i < all.length; i++) if (String(all[i][0]).trim() === key) { r = i + 1; break; }
   const was = r > 0 ? plain_(all[r - 1][1]) : '';
-  if (r < 0) { sh.appendRow([key, v, CONFIG_NOTES[key] || '']); r = sh.getLastRow(); }
+  if (r < 0) { sh.appendRow([key, cell_(v), CONFIG_NOTES[key] || '']); r = sh.getLastRow(); }
   const c = sh.getRange(r, 2);
   if (ADMIN_CFG_DATES.indexOf(key) >= 0) c.setNumberFormat('@');
-  c.setValue(v);
+  c.setValue(cell_(v));
+  return String(was);
+}
+
+/** op cfgSet { key, value }: one of ADMIN_CFG_KEYS, checked for its kind (fee, date, Yes/No, email), then the balances. */
+function cfgSet_(p, cfg, me) {
+  const key = String(p.key || ''), chk = cfgCheck_(key, p.value);
+  if (!chk.ok) return chk;
+  const was = cfgPut_(key, chk.v);
   recompute_();
-  audit_(me, 'Setting changed', key, String(was) + ' → ' + String(v));
-  return { ok: true, key: key, value: plain_(v) };
+  audit_(me, 'Setting changed', key, was + ' → ' + String(chk.v));
+  return { ok: true, key: key, value: plain_(chk.v) };
 }
 
 /** op entryVisible { entryId, visible }: shows or hides a post on the site, and its photo with it (as onEntriesEdit does). */
@@ -3235,7 +3307,9 @@ function entryVisible_(p, cfg, me) {
   return { ok: true, entry: out };
 }
 
-/** op adminSave { admin: { _row?, match?, Name, Email, Level, Active, Notes } }: who may sign in. The last active Admin stays. */
+/** op adminSave { admin: { _row?, match?, Name, Email, Level, Active, Notes }, invite? }: who may sign in. Only a Super Admin
+    may add, change or switch off a Super Admin. At least one active Admin stays, and once there is an active Super Admin at
+    least one of those stays too. invite emails the person the back office link. */
 function adminSave_(p, cfg, me) {
   const a = p.admin || {}, sh = ensureTab_(TAB.admins, ADMIN_HEADERS), H = headers_(sh);
   const data = { Name: clean_(a.Name, 80), Email: clean_(a.Email, 120).toLowerCase(), Level: ADMIN_LEVELS.indexOf(a.Level) >= 0 ? a.Level : 'Viewer', Active: a.Active !== false, Notes: clean_(a.Notes, 300) };
@@ -3247,11 +3321,241 @@ function adminSave_(p, cfg, me) {
     if (rows.some(x => str_(x.Email).trim().toLowerCase() === data.Email)) return { ok: false, error: 'invalid', message: 'That email is already on the list.' };
     r = firstEmptyRow_(sh, H);
   }
+  const before = a._row ? rows[r - 2] : null, wasLevel = before ? levelOf_(before.Level) : '';
+  if (!me.super && (data.Level === LEVEL_SUPER || wasLevel === LEVEL_SUPER)) return { ok: false, error: 'level', message: 'Only a Super Admin can add or change a Super Admin.' };
   const after = rows.map((x, i) => i + 2 === r ? data : x);
   if (r > rows.length + 1) after.push(data);
-  if (!after.some(x => yes_(x.Active) && nameKey_(x.Level) === 'admin' && str_(x.Email).trim())) return { ok: false, error: 'invalid', message: 'Keep at least one active Admin, or nobody can manage the list.' };
+  const live = x => yes_(x.Active) && str_(x.Email).trim();
+  if (!after.some(x => live(x) && levelOf_(x.Level) !== 'Viewer')) return { ok: false, error: 'invalid', message: 'Keep at least one active Admin, or nobody can manage the list.' };
+  if (rows.some(x => live(x) && levelOf_(x.Level) === LEVEL_SUPER) && !after.some(x => live(x) && levelOf_(x.Level) === LEVEL_SUPER)) return { ok: false, error: 'invalid', message: 'Keep at least one active Super Admin. Make someone else a Super Admin first.' };
   if (a._row && rows.some((x, i) => i + 2 !== r && str_(x.Email).trim().toLowerCase() === data.Email)) return { ok: false, error: 'invalid', message: 'That email is already on the list.' };
   Object.keys(data).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(data[k]); });
-  audit_(me, a._row ? 'Admin changed' : 'Admin added', data.Email, data.Level + (data.Active ? '' : ', not active'));
-  return { ok: true, admin: rowOut_(sh, H, r) };
+  const state = (lv, on) => lv + (on ? '' : ', not active');
+  audit_(me, a._row ? 'Access changed' : 'Access added', data.Email, state(data.Level, data.Active) + (before ? ' (was ' + state(wasLevel, yes_(before.Active)) + ')' : ''));
+  let invited = false;
+  if (p.invite && data.Active) { invited = adminInvite_(data, cfg, me); if (invited) audit_(me, 'Back office link emailed', data.Email, ''); }
+  return { ok: true, admin: rowOut_(sh, H, r), message: invited ? 'Saved, and the link is on its way to ' + data.Email + '.' : (p.invite && data.Active ? 'Saved, but the email could not be sent. Share the link yourself.' : '') };
+}
+
+/** The back office address, built from Config siteUrl ('' when that is blank). */
+function adminLink_(cfg) { const b = siteBase_(cfg).replace(/\/+$/, ''); return b ? b + '/admin/' : ''; }
+
+/** Emails someone on Admins the back office link and how to sign in. It carries no code and no family data. True when sent or queued. */
+function adminInvite_(a, cfg, me) {
+  const link = adminLink_(cfg);
+  if (!link) return false;
+  const can = a.Level === 'Viewer' ? 'You can look at everything and change nothing.' : 'You can confirm payments, fix a household, write and send committee emails, answer requests, track money and change settings.';
+  const html = mailWrap_('<p>Hi ' + htmlEsc_(a.Name) + ',</p>' +
+    '<p>' + htmlEsc_(me.name) + ' has added you to the Lewis Family Reunion back office, the committee’s private page for payments, households, emails and settings.</p>' +
+    linkButton_(link, 'Open the back office') +
+    '<p>' + htmlEsc_(link) + '</p>' +
+    '<p>To sign in, type this email address (' + htmlEsc_(a.Email) + '). A 6-digit code arrives by email within a minute. Type it and you stay signed in on that device for a week.</p>' +
+    '<p>Your access is <b>' + htmlEsc_(a.Level) + '</b>. ' + can + ' Every change is written down with your name under History.</p>' +
+    '<p>A short guide: <a href="' + htmlEsc_(link + 'guide.html') + '">' + htmlEsc_(link + 'guide.html') + '</a></p>' +
+    '<p>Please keep this within the committee. The link works only for people on the committee list.</p>', cfg);
+  try {
+    const res = sendMail_({ to: a.Email, toName: a.Name, subject: 'You have access to the Lewis Reunion back office', html: html, text: htmlToText_(html),
+      key: 'admininvite:' + Utilities.getUuid(), kind: 'admin', householdId: '' }, cfg);
+    return !!(res && res.ok);
+  } catch (err) { console.warn('admin invite email failed'); return false; }
+}
+
+/* ---------------- defaults ----------------
+   The Defaults tab (DEFAULT_HEADERS) is the baseline: what each portal setting and each template was when the back office
+   shipped, or what a Super Admin has since made the default. Admins put things back with cfgReset, cfgResetAll and tplReset;
+   a Super Admin moves the baseline with defSet, defAdopt and tplDefault. Every one of them writes an Audit row. A setting
+   with no row falls back to the built-in value (CONFIG_DEFAULTS, else blank). */
+
+/** A Config value as the text the portal compares and shows: Yes/No keys as Yes or No, fees as plain numbers, dates as yyyy-mm-dd. */
+function cfgText_(key, v) {
+  v = plain_(v === undefined || v === null ? '' : v);
+  if (ADMIN_CFG_YESNO.indexOf(key) >= 0) return yes_(v) ? 'Yes' : 'No';
+  let s = String(v).trim();
+  if (ADMIN_CFG_FEES.indexOf(key) >= 0 && s !== '') { const n = Number(s.replace(/[$,\s]/g, '')); if (!isNaN(n)) s = String(n); }
+  return s;
+}
+
+/** Creates the Defaults tab (run by setup) and fills an empty one from the Config and Templates tabs as they stand. */
+function defaultsTab_() {
+  const had = !!SpreadsheetApp.getActive().getSheetByName(TAB.defaults);
+  const sh = ensureTab_(TAB.defaults, DEFAULT_HEADERS), H = headers_(sh);
+  if (!had) {
+    try { sh.protect().setDescription('The back office defaults. Change them from the back office (Settings, Defaults).').setWarningOnly(true); } catch (err) { console.warn('Defaults tab protection: ' + err.message); }
+  }
+  if (sh.getLastRow() >= 2) return;
+  const cfg = config_(), now = new Date(), by = 'Setup (as things stood)', rows = [];
+  ADMIN_CFG_KEYS.forEach(k => rows.push({ Type: DEF_SETTING, Key: k, Default: cfgText_(k, cfg[k]) }));
+  rowsIf_(TAB.tpl).forEach(t => {
+    const n = str_(t.Name).trim();
+    if (!n) return;
+    rows.push({ Type: DEF_TPL_SUBJECT, Key: n, Default: str_(t.Subject) });
+    rows.push({ Type: DEF_TPL_BODY, Key: n, Default: str_(t.Body) });
+  });
+  if (!rows.length) return;
+  if (H.col.Default !== undefined) sh.getRange(2, H.col.Default + 1, Math.max(1, sh.getMaxRows() - 1), 1).setNumberFormat('@');   // "0" and "2027-04-30" stay as typed
+  sh.getRange(2, 1, rows.length, H.names.length).setValues(rows.map(r => H.names.map(n => cell_(n === 'Set by' ? by : n === 'Set on' ? now : (r[n] !== undefined ? r[n] : '')))));
+}
+
+/** The Defaults tab as { cfg: { key: { value, by, on, row } }, tpl: { nameKey: { name, subject, body, by, on } } }. */
+function defaults_() {
+  const out = { cfg: {}, tpl: {} };
+  rowsIf_(TAB.defaults).forEach((r, i) => {
+    const type = nameKey_(r.Type), key = str_(r.Key).trim();
+    if (!key) return;
+    const value = String(plain_(r.Default === undefined || r.Default === null ? '' : r.Default)), by = str_(r['Set by']), on = plain_(r['Set on']);
+    if (type === nameKey_(DEF_SETTING)) out.cfg[key] = { value: cfgText_(key, value), by: by, on: on, row: i + 2 };
+    else if (type === nameKey_(DEF_TPL_SUBJECT) || type === nameKey_(DEF_TPL_BODY)) {
+      const t = out.tpl[nameKey_(key)] = out.tpl[nameKey_(key)] || { name: key, subject: '', body: '', by: by, on: on };
+      if (type === nameKey_(DEF_TPL_SUBJECT)) t.subject = value; else { t.body = value; t.has = true; }
+      t.by = by; t.on = on;
+    }
+  });
+  return out;
+}
+/** The default for one portal setting: its Defaults row, else the built-in value. */
+function defaultFor_(key, defs) {
+  const d = (defs || defaults_()).cfg[key];
+  return d ? d : { value: cfgText_(key, CONFIG_DEFAULTS[key] === undefined ? '' : CONFIG_DEFAULTS[key]), by: 'Built in', on: '', builtin: true };
+}
+/** What op load sends: every portal setting's default, and each template's default wording. */
+function defaultsOut_() {
+  const defs = defaults_(), cfg = {};
+  ADMIN_CFG_KEYS.forEach(k => { const d = defaultFor_(k, defs); cfg[k] = { value: d.value, by: d.by, on: d.on, builtin: !!d.builtin }; });
+  return { cfg: cfg, tpl: defs.tpl };
+}
+/** The latest Audit line about each setting: { key: { who, when, action, detail } }. Reads the whole tab, so old changes count. */
+function cfgLast_(auditRows) {
+  const out = {};
+  auditRows.forEach(a => {
+    const act = str_(a.Action), key = str_(a.Target).trim();
+    if (!key || !/^Setting (changed|reset)/.test(act)) return;
+    out[key] = { who: str_(a.Who).replace(/\s*<.*>$/, ''), when: a.When, action: act, detail: str_(a.Detail) };
+  });
+  return out;
+}
+
+/** Writes one Defaults row (found by Type and Key, else added) with who set it and when. Returns the Default it held before, or null. */
+function defPut_(type, key, value, me) {
+  const sh = ensureTab_(TAB.defaults, DEFAULT_HEADERS), H = headers_(sh), rows = rows_(TAB.defaults);
+  let r = -1, was = null;
+  for (let i = 0; i < rows.length; i++) if (nameKey_(rows[i].Type) === nameKey_(type) && nameKey_(rows[i].Key) === nameKey_(key)) { r = i + 2; was = String(plain_(rows[i].Default)); break; }
+  if (r < 0) r = Math.max(2, sh.getLastRow() + 1);
+  const data = { Type: type, Key: key, Default: String(value), 'Set by': me.name + ' <' + me.email + '>', 'Set on': new Date() };
+  if (H.col.Default !== undefined) sh.getRange(r, H.col.Default + 1).setNumberFormat('@');
+  Object.keys(data).forEach(k => { if (H.col[k] !== undefined) sh.getRange(r, H.col[k] + 1).setValue(cell_(data[k])); });
+  return was;
+}
+
+/** Puts one setting back to its default. A default that would not pass today's checks (typed before a rule existed) is
+    written as it is: it was the working value once. Returns { key, was, value } or null when it already matched. */
+function cfgBack_(key, cfg, defs) {
+  const d = defaultFor_(key, defs), now = cfgText_(key, cfg[key]);
+  if (now === d.value) return null;
+  const chk = cfgCheck_(key, d.value), v = chk.ok ? chk.v : d.value;
+  cfgPut_(key, v);
+  return { key: key, was: now, value: cfgText_(key, v) };
+}
+
+/** op cfgReset { key }: one setting back to its default, then the balances. */
+function cfgReset_(p, cfg, me) {
+  const key = String(p.key || '');
+  if (ADMIN_CFG_KEYS.indexOf(key) < 0) return { ok: false, error: 'invalid', message: 'That setting can only be changed in the Sheet.' };
+  const done = cfgBack_(key, cfg, defaults_());
+  if (!done) return { ok: true, key: key, value: cfgText_(key, cfg[key]), message: 'It is already the default.' };
+  recompute_();
+  audit_(me, 'Setting reset to default', key, done.was + ' → ' + done.value);
+  return { ok: true, key: key, value: done.value, message: 'Back to the default.' };
+}
+
+/** op cfgResetAll: every portal setting that differs goes back to its default. One Audit row per setting, one recompute. */
+function cfgResetAll_(p, cfg, me) {
+  const defs = defaults_(), out = {};
+  let n = 0;
+  ADMIN_CFG_KEYS.forEach(key => {
+    const done = cfgBack_(key, cfg, defs);
+    if (!done) return;
+    n++; out[key] = done.value;
+    audit_(me, 'Setting reset to default', key, done.was + ' → ' + done.value);
+  });
+  if (n) recompute_();
+  return { ok: true, values: out, count: n, message: n ? n + (n === 1 ? ' setting is' : ' settings are') + ' back to the default.' : 'Every setting already matches its default.' };
+}
+
+/** op defSet { key, value } (Super Admin): the default for one setting. Leave value out to use what the setting is now. */
+function defSet_(p, cfg, me) {
+  const key = String(p.key || '');
+  if (ADMIN_CFG_KEYS.indexOf(key) < 0) return { ok: false, error: 'invalid', message: 'That setting has no default here.' };
+  let v;
+  if (p.value === undefined || p.value === null) v = cfgText_(key, cfg[key]);
+  else { const chk = cfgCheck_(key, p.value); if (!chk.ok) return chk; v = cfgText_(key, chk.v); }
+  const was = defaultFor_(key).value;
+  if (was === v) return { ok: true, key: key, def: defaultsOut_().cfg[key], message: 'That is already the default.' };
+  defPut_(DEF_SETTING, key, v, me);
+  audit_(me, 'Default changed', key, was + ' → ' + v);
+  return { ok: true, key: key, def: defaultsOut_().cfg[key], message: 'Default saved.' };
+}
+
+/** op defAdopt (Super Admin): what every portal setting is now becomes its default. */
+function defAdopt_(p, cfg, me) {
+  const defs = defaults_(), changed = [];
+  ADMIN_CFG_KEYS.forEach(key => {
+    const v = cfgText_(key, cfg[key]), d = defaultFor_(key, defs);
+    if (d.value === v && !d.builtin) return;
+    defPut_(DEF_SETTING, key, v, me);
+    if (d.value !== v) changed.push(key + ': ' + d.value + ' → ' + v);
+  });
+  audit_(me, 'Defaults set from the current settings', changed.length + (changed.length === 1 ? ' default' : ' defaults') + ' changed', changed.join('; '));
+  return { ok: true, defaults: defaultsOut_(), message: changed.length ? 'The current settings are now the defaults.' : 'The defaults already matched.' };
+}
+
+/** op tplReset { _row, match: { Name } }: a template's Subject and Body back to its default wording. */
+function tplReset_(p, cfg, me) {
+  const s = ensureTab_(TAB.tpl, TEMPLATE_HEADERS), H = headers_(s), r = adminRow_(s, H, '__none__', '', p._row, p.match);
+  if (r < 0) return MOVED;
+  const cur = rowAt_(s, H, r), name = str_(cur.Name).trim(), d = defaults_().tpl[nameKey_(name)];
+  if (!d) return { ok: false, error: 'invalid', message: 'This template has no default yet. A Super Admin can save one.' };
+  if (str_(cur.Subject) === d.subject && str_(cur.Body) === d.body) return { ok: true, template: rowOut_(s, H, r), message: 'It already matches the default.' };
+  if (H.col.Subject !== undefined) s.getRange(r, H.col.Subject + 1).setValue(cell_(d.subject));
+  if (H.col.Body !== undefined) s.getRange(r, H.col.Body + 1).setValue(cell_(d.body));
+  audit_(me, 'Template reset to default', name, '');
+  return { ok: true, template: rowOut_(s, H, r), message: 'Back to the default wording.' };
+}
+
+/** op tplDefault { _row, match: { Name } } (Super Admin): a template's wording as it stands becomes its default. */
+function tplDefault_(p, cfg, me) {
+  const s = ensureTab_(TAB.tpl, TEMPLATE_HEADERS), H = headers_(s), r = adminRow_(s, H, '__none__', '', p._row, p.match);
+  if (r < 0) return MOVED;
+  const cur = rowAt_(s, H, r), name = str_(cur.Name).trim();
+  if (!name) return { ok: false, error: 'invalid', message: 'Give the template a name first.' };
+  defPut_(DEF_TPL_SUBJECT, name, str_(cur.Subject), me);
+  defPut_(DEF_TPL_BODY, name, str_(cur.Body), me);
+  audit_(me, 'Template default changed', name, '');
+  return { ok: true, defaults: defaultsOut_(), message: 'This wording is now the default.' };
+}
+
+/** Run by the simple onEdit: one Audit row when someone changes Config, Admins or Defaults by hand in the Sheet, so the
+    History screen shows changes made outside the back office too. Family codes are never written out. */
+function sheetAudit_(e, sh, name) {
+  try {
+    const rg = e.range, r0 = rg.getRow(), rows = Math.min(rg.getNumRows(), 20), one = rg.getNumRows() === 1 && rg.getNumColumns() === 1;
+    let who = '';
+    try { who = str_(Session.getActiveUser().getEmail()).trim(); } catch (err) {}
+    const me = { name: who || 'Someone with the Sheet open', email: '', level: 'Sheet' };
+    const txt = v => str_(plain_(v === undefined || v === null ? '' : v)).slice(0, 200);
+    const H = headers_(sh);
+    for (let r = Math.max(2, r0); r < r0 + rows; r++) {
+      const row = rowAt_(sh, H, r);
+      if (name === TAB.cfg) {
+        const key = str_(sh.getRange(r, 1).getValue()).trim();
+        if (!key || rg.getColumn() > 2 || rg.getLastColumn() < 2) continue;
+        const secret = CFG_SECRET_KEYS.indexOf(key) >= 0;
+        audit_(me, 'Setting changed in the Sheet', key, secret ? 'changed (codes are not written here)' : (one ? txt(e.oldValue) + ' → ' : '→ ') + txt(sh.getRange(r, 2).getValue()));
+      } else if (name === TAB.admins) {
+        const col = one ? H.names[rg.getColumn() - 1] : '';
+        audit_(me, 'Admins tab changed in the Sheet', str_(row.Email).trim() || 'row ' + r, one && col && col !== 'Last login' ? col + ': ' + txt(e.oldValue) + ' → ' + txt(e.value !== undefined ? e.value : sh.getRange(r, rg.getColumn()).getValue()) : levelOf_(row.Level) + (yes_(row.Active) ? '' : ', not active'));
+      } else if (name === TAB.defaults) {
+        audit_(me, 'Defaults tab changed in the Sheet', str_(row.Key).trim() || 'row ' + r, str_(row.Type));
+      }
+    }
+  } catch (err) { console.warn('sheet audit failed: ' + (err && err.message)); }
 }
