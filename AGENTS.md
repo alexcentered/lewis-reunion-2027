@@ -49,6 +49,8 @@ The Home section of `og/index.html` (the original site) is ordered for a relativ
 
 The round medallion appears twice in the markup and once on screen: `.hero-logo` beside the title above 860 px, and `.medal` above the family quote at 860 px and below. Both are lazy, so a phone fetches only the one it shows. The phone header is two rows: the accent dots (`.looks`) are hidden at 560 px and below so the brand and the theme switch share a row.
 
+**Theme.** The switch (`.modes`) is Auto, Light, Forest, Espresso. Auto is the default (Alex, Dec 7, 2026): the page follows the device's light or dark setting (dark shows Forest) and changes with it while open. A visitor's own choice is kept in localStorage `lr-theme`; choosing Auto removes it. `setMode` in `app.js` does this, and a small inline script in the `<head>` of `og/index.html` sets `data-mode` and `data-ground` the same way before the first paint: change the two together. The four buttons must stay on the brand's row down to 320 px (the `374px` and `350px` rules).
+
 `review/sample.html` and `review/order.html` are the committee's review copies of an earlier order; they are not kept in step with the live page.
 
 ## Data model: the Sheet tabs

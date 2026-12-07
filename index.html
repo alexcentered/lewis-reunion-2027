@@ -19,6 +19,13 @@
 <meta property="og:image:alt" content="The Lewis Family Reunion 2027 medallion: From Their Roots, We Rise">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#173d2a">
+<!-- The theme before the first paint: a visitor's own choice, else the device's light or dark setting (setMode in app.js). -->
+<script>
+(function(){var m=null,d=document.documentElement;try{m=localStorage.getItem('lr-theme')}catch(e){}
+if(m==='dark')m='forest';if(m==='walnut')m='espresso';
+if(m!=='light'&&m!=='forest'&&m!=='espresso')m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'forest':'light';
+d.setAttribute('data-mode',m==='light'?'light':'dark');d.setAttribute('data-ground',m==='espresso'?'espresso':'forest')})();
+</script>
 <!-- live-switch: config.js says which version lewisfamilyroots.com shows (live: 'v2' or 'v1'). With 'v1', or ?v1 in
      the address, this page sends visitors on to og/ (the original site), keeping ?c=, ?t= and the #place. -->
 <script src="config.js?v=20261130c"></script>
@@ -351,7 +358,8 @@ td.r,th.r{text-align:right}
 /* Phones: two rows instead of three. The accent dots are a nicety and step aside; the four tab names fit without being cut off. */
 @media(max-width:560px){.looks{display:none}.top .wrap{gap:2px 12px;padding-top:6px;padding-bottom:4px;min-height:0}.modes button{padding:0 10px}.nav a{padding:10px 10px}}
 @media(max-width:400px){.nav a{padding:10px 7px;font-size:.84rem}}
-@media(max-width:350px){.mark{font-size:1.2rem}.modes button{padding:0 8px;font-size:.74rem}.nav{gap:0}.nav a{padding:10px 4px;font-size:.78rem}}
+@media(max-width:374px){.modes button{padding:0 7px;font-size:.75rem}}
+@media(max-width:350px){.mark{font-size:1.2rem}.modes button{padding:0 6px;font-size:.72rem}.nav{gap:0}.nav a{padding:10px 4px;font-size:.78rem}}
 .vignette{position:relative;margin:-22px -22px 16px;aspect-ratio:16/10;overflow:hidden;border-radius:var(--r) var(--r) 0 0;border-bottom:1px solid var(--line);color:var(--accent-2);background:radial-gradient(120% 95% at 50% 42%,var(--paper) 50%,var(--paper-edge))}
 .vignette svg{display:block;width:100%;height:100%}
 .vignette::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.22;mix-blend-mode:multiply}
@@ -539,7 +547,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
         <button type="button" data-l="harvest" aria-label="Harvest gold accent" title="Harvest" aria-pressed="false"></button>
         <button type="button" data-l="lake" aria-label="Lake blue accent" title="Lake" aria-pressed="false"></button>
       </div>
-      <div class="modes" role="group" aria-label="Theme"><button type="button" data-m="light" aria-pressed="true">Light</button><button type="button" data-m="forest" aria-pressed="false" title="Dark, forest green">Forest</button><button type="button" data-m="espresso" aria-pressed="false" title="Dark, deep brown">Espresso</button></div>
+      <div class="modes" role="group" aria-label="Theme"><button type="button" data-m="auto" aria-pressed="true" title="Follows your phone or computer: light or dark">Auto</button><button type="button" data-m="light" aria-pressed="false">Light</button><button type="button" data-m="forest" aria-pressed="false" title="Dark, forest green">Forest</button><button type="button" data-m="espresso" aria-pressed="false" title="Dark, deep brown">Espresso</button></div>
     </div>
   </div>
 </header>
@@ -1101,7 +1109,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <script src="tree-engine.js?v=20261109"></script>
 <script src="tree.js?v=20261109"></script>
 <script>window.LR_WORDS = {"faqFeesDue":"Please register now and pay in installments.","faqPay":"Pay the committee using the method posted on your My Registration page. Then report the payment under your registration number. Your balance updates once the committee's treasurer confirms your payment has been deposited in the bank. Until then, it shows as “awaiting confirmation.”","gateText":"This part of the site is for members of the Lewis family. Open the link the reunion committee sent you, or enter the family code from it. This is the exciting part of this website. Please return often as the content will evolve. Enjoy","shirtLabel":"Reunion T-shirt","doneText":"We emailed you a private link to [their email]. It included the reunion registration fees, payment options, and a family code to return to this website to update your reservation. Use it to come back, change your registration, and report payments. This device will remember you too.","payHowMore":"This section is to let the committee know you have made a payment and by which method. Please ensure your full name is on the payment option you choose or in the note section if you are sponsoring another family member in your or another family member's household branch."};</script>
-<script src="app.js?v=20261203b"></script>
+<script src="app.js?v=20261207"></script>
 <script src="v2/v2.js?v=20261202a"></script>
 </body>
 </html>
