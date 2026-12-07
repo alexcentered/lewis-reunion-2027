@@ -60,6 +60,7 @@ const CONFIG_DEFAULTS = {
   mailFromName: 'Lewis Family Reunion 2027',   // display name on every email (Brevo and MailApp)
   mailReplyTo: '',                              // blank = replies go to the Config "email" address
   notifyCommittee: 'No',                        // Yes = email the committee (Config "email") on each new registration
+  notifyTo: '',                                 // more addresses that get those heads-ups too (comma-separated); notifyList_
   treasurerEmail: '',                           // gets the weekly money report (moneyReport); blank = no report
   feeYouth: '',                                 // fee for ages 16 to 22 at the reunion (FEE_BANDS)
   feeInfant: '',                                // fee for ages 3 and under; 0 = free
@@ -71,7 +72,8 @@ const CONFIG_DEFAULTS = {
 };
 const CONFIG_NOTES = {
   mailFrom: 'Sender address for emails sent through Brevo', mailFromName: 'Sender name on every email',
-  mailReplyTo: 'Reply-to address; blank means the "email" row', notifyCommittee: 'Yes = email the committee about each new registration',
+  mailReplyTo: 'Reply-to address; blank means the "email" row', notifyCommittee: 'Yes = email the committee about each new registration and change request',
+  notifyTo: 'Also send those heads-ups to these addresses (comma-separated), as well as the "email" row. Blank = the "email" row only',
   treasurerEmail: 'Gets the money report every Monday morning; blank = no report',
   feeYouth: 'Fee for ages 16 to 22 at the reunion (feeAdult is 23 and older, feeChild 4 to 15)',
   feeInfant: 'Fee for ages 3 and under at the reunion; 0 = free',
@@ -402,9 +404,9 @@ function register_(p, cfg) {
   const row = rowAt_(sh, H, rowIndex);
   if (token) {
     try { sendLink_(row, cfg, false, token); } catch (err) { console.warn('email failed', err); }
-    if (yes_(cfg.notifyCommittee) && cfg.email) {
-      try { sendMail_(committeeEmail_(row, cfg), cfg); } catch (err) { console.warn('committee email failed', err); }
-    }
+    if (yes_(cfg.notifyCommittee)) notifyList_(cfg).forEach(to => {
+      try { sendMail_(committeeEmail_(row, cfg, to), cfg); } catch (err) { console.warn('committee email failed', err); }
+    });
   }
   return { ok: true, token: token, mine: mineData_(row, cfg) };
 }
@@ -785,7 +787,7 @@ function balances_() {
 /* Bump SETUP_VERSION whenever setup() learns something new (a tab, a column, a Config key, a trigger). A deployed Code.gs
    whose version the Script Properties have not seen runs setup() by itself, once, on the first back office visit or the
    next hourly mail run (ensureSetup_), so nobody has to remember "Run setup" after pasting or after an automatic deploy. */
-const SETUP_VERSION = '2026-12-03b';
+const SETUP_VERSION = '2026-12-07';
 
 /** Runs setup() once per SETUP_VERSION. Returns true when it ran. A failure is logged and retried after 10 minutes. */
 function ensureSetup_() {
@@ -2142,8 +2144,24 @@ function receiptEmail_(row, pay, cfg) {
   };
 }
 
-/** Heads-up to the committee (Config email) about a new household. Sent when Config notifyCommittee is Yes. */
-function committeeEmail_(row, cfg) {
+/**
+ * Who gets the committee heads-ups (new registration, family change request) when Config notifyCommittee is Yes:
+ * Config email, then every valid address in Config notifyTo, lowercased and without repeats. An address that does
+ * not look like one is skipped and logged by position only.
+ */
+function notifyList_(cfg) {
+  const out = [];
+  const add = a => { a = String(a || '').trim().toLowerCase(); if (a && out.indexOf(a) < 0) out.push(a); };
+  if (EMAIL_RE.test(String(cfg.email || '').trim().toLowerCase())) add(cfg.email);
+  String(cfg.notifyTo || '').split(/[,;\s]+/).forEach((a, i) => {
+    if (!a.trim()) return;
+    if (EMAIL_RE.test(a.trim().toLowerCase())) add(a); else console.warn('notifyTo: entry ' + (i + 1) + ' is not an email address');
+  });
+  return out;
+}
+
+/** Heads-up to one committee address (notifyList_) about a new household. Sent when Config notifyCommittee is Yes. */
+function committeeEmail_(row, cfg, to) {
   const who = ((row.Preferred || row.First || '') + ' ' + (row.Last || '')).trim(), id = String(row['Household ID'] || '');
   const lines = [
     ['Household', who + (id ? ' (' + id + ')' : '')], ['Branch', row.Branch], ['Adults', row.Adults], ['Children', row.Children], ['Days', row.Days],
@@ -2151,8 +2169,8 @@ function committeeEmail_(row, cfg) {
   ].filter(l => String(l[1] == null ? '' : l[1]).trim()).map(l => '<b>' + l[0] + ':</b> ' + htmlEsc_(str_(l[1])));
   const html = mailWrap_('<p>A new household registered on the website.</p><p>' + lines.join('<br>') + '</p><p>Details are in the Registrations tab.</p>', cfg);
   return {
-    to: String(cfg.email), toName: 'Reunion Committee', subject: 'New registration: ' + who, html: html, text: htmlToText_(html),
-    key: 'committee:' + id, kind: 'committee', householdId: id
+    to: String(to || cfg.email), toName: 'Reunion Committee', subject: 'New registration: ' + who, html: html, text: htmlToText_(html),
+    key: 'committee:' + id + ':' + String(to || cfg.email).toLowerCase(), kind: 'committee', householdId: id
   };
 }
 
@@ -2415,7 +2433,7 @@ const ADMIN_REG_FIELDS = ['First', 'Middle', 'Last', 'Preferred', 'Email', 'Phon
 /* Config rows the portal may change. familyCode, familyCodeAlso, siteUrl, mailFrom and photoFolderId stay Sheet-only: a slip there retires
    every family link or stops all mail. */
 const ADMIN_CFG_KEYS = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant', 'deadline', 'firstPayment', 'secondPayment', 'roomBlock',
-  'zelle', 'cashapp', 'venmo', 'paypal', 'verifier', 'notifyCommittee', 'treasurerEmail', 'siteLive', 'openRegistration'];
+  'zelle', 'cashapp', 'venmo', 'paypal', 'verifier', 'notifyCommittee', 'notifyTo', 'treasurerEmail', 'siteLive', 'openRegistration'];
 const ADMIN_CFG_FEES = ['feeAdult', 'feeYouth', 'feeChild', 'feeInfant'];
 const ADMIN_CFG_DATES = ['deadline', 'firstPayment', 'secondPayment'];
 const ADMIN_CFG_YESNO = ['notifyCommittee', 'siteLive', 'openRegistration'];
@@ -3120,12 +3138,12 @@ function familyRequest_(p, cfg) {
   cache.put(k, String(n + 1), 3600);
   const who = (str_(row.Preferred || row.First) + ' ' + str_(row.Last)).trim();
   const out = addRequest_({ Source: 'family', From: clean_(who, 130), 'Household ID': id, Area: 'Registration', Request: text });
-  if (yes_(cfg.notifyCommittee) && cfg.email) {
+  if (yes_(cfg.notifyCommittee)) {
     try {
       const html = mailWrap_('<p>A family sent a change request from My Registration.</p><p><b>From:</b> ' + htmlEsc_(who) + ' (' + htmlEsc_(id) + ')<br><b>Request:</b> ' +
         htmlEsc_(text).replace(/\n/g, '<br>') + '</p><p>Answer it in the back office, under Requests.</p>', cfg);
-      sendMail_({ to: String(cfg.email), toName: 'Reunion Committee', subject: 'Change request: ' + who, html: html, text: htmlToText_(html),
-        key: 'reqnote:' + out.ID, kind: 'request', householdId: id }, cfg);
+      notifyList_(cfg).forEach(to => sendMail_({ to: to, toName: 'Reunion Committee', subject: 'Change request: ' + who, html: html, text: htmlToText_(html),
+        key: 'reqnote:' + out.ID + ':' + to, kind: 'request', householdId: id }, cfg));
     } catch (err) { console.warn('request note failed'); }
   }
   return { ok: true, message: 'Sent to the committee. They will reply by email.', mine: mineData_(row, cfg) };
@@ -3186,6 +3204,12 @@ function cfgSet_(p, cfg, me) {
   if (ADMIN_CFG_DATES.indexOf(key) >= 0 && v !== '' && !isoDay_(v)) return { ok: false, error: 'invalid', message: 'A date should look like 2027-04-30.' };
   if (ADMIN_CFG_YESNO.indexOf(key) >= 0) v = yes_(v) ? 'Yes' : 'No';
   if (key === 'treasurerEmail' && v !== '') { v = String(v).toLowerCase(); if (!EMAIL_RE.test(v)) return { ok: false, error: 'invalid', message: 'That email address does not look right.' }; }
+  if (key === 'notifyTo' && v !== '') {
+    const list = String(v).toLowerCase().split(/[,;\s]+/).filter(String);
+    const bad = list.filter(a => !EMAIL_RE.test(a));
+    if (bad.length) return { ok: false, error: 'invalid', message: 'Not an email address: ' + bad.join(', ') + '. Separate addresses with commas.' };
+    v = list.filter((a, i) => list.indexOf(a) === i).join(', ');
+  }
   const sh = sheet_(TAB.cfg), all = sh.getDataRange().getValues();
   let r = -1;
   for (let i = 1; i < all.length; i++) if (String(all[i][0]).trim() === key) { r = i + 1; break; }
