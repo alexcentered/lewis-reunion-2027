@@ -39,17 +39,26 @@ if (LINKMODE) document.documentElement.classList.add('linkmode');
 const root = document.documentElement;
 function setLook(l){ root.dataset.look = l; $$('.looks button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l))); store.set('lr-look', l); drawRings(true); dispatchEvent(new CustomEvent('lr-look', { detail: l })); }
 window.LRSetLook = setLook;
-const LOOKS = ['sequoia', 'harvest', 'lake'], MODES = ['light', 'forest', 'espresso'];
+/* Auto is the default: the page follows the phone or computer (light, or Forest when it is set to dark) and changes with it.
+   Light, Forest and Espresso are a visitor's own choice and stay put. The small script in the page's <head> sets the same
+   thing before the first paint, so keep the two in step. */
+const LOOKS = ['sequoia', 'harvest', 'lake'], MODES = ['auto', 'light', 'forest', 'espresso'];
+const sysDark = matchMedia('(prefers-color-scheme: dark)');
+let modeNow = 'auto';
 function setMode(m, save){
   if (m === 'dark') m = 'forest';
   if (m === 'walnut') m = 'espresso';
-  if (!MODES.includes(m)) m = 'light';
-  root.dataset.mode = m === 'light' ? 'light' : 'dark';
-  root.dataset.ground = m === 'espresso' ? 'espresso' : 'forest';
+  if (!MODES.includes(m)) m = 'auto';
+  modeNow = m;
+  const shown = m === 'auto' ? (sysDark.matches ? 'forest' : 'light') : m;
+  root.dataset.mode = shown === 'light' ? 'light' : 'dark';
+  root.dataset.ground = shown === 'espresso' ? 'espresso' : 'forest';
   $$('.modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
-  if (save) store.set('lr-theme', m);
+  if (save) store.set('lr-theme', m === 'auto' ? null : m);
   drawRings(true);
 }
+const sysChanged = () => { if (modeNow === 'auto') setMode('auto'); };
+if (sysDark.addEventListener) sysDark.addEventListener('change', sysChanged); else if (sysDark.addListener) sysDark.addListener(sysChanged);
 $$('.looks button').forEach(b => b.addEventListener('click', () => setLook(b.dataset.l)));
 $$('.modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m, true)));
 
@@ -999,7 +1008,7 @@ function renderPhotosGate(){
 
 /* ---------- boot ---------- */
 setLook(LOOKS.includes(store.get('lr-look')) ? store.get('lr-look') : 'sequoia');
-setMode(store.get('lr-theme') || 'light');
+setMode(store.get('lr-theme') || 'auto');
 if (LINKMODE) $('#meEmpty').innerHTML = '<h3 style="font:400 1.5rem var(--display)">Coming soon</h3><p class="hint">Checking your registration and reporting payments will open here on the full website. Until then, the committee will email you about fees and payment.</p><p class="hint" style="margin-top:14px">Not registered yet? <a href="#register">Register your household</a>.</p>';
 S.mineLoading = !LINKMODE && !!(API && S.code && S.token);   // a remembered household: show "opening" until it arrives or fails
 applySections(); renderAttendees(); renderInfo(); renderMe(); renderFamily(); renderGates(); route(); setBanner(); renderPhotosGate(); renderUploadFields();
