@@ -19,22 +19,20 @@ Limits: one code a minute and five an hour per address.
 |---|---|
 | `Name` | Shown in the page and written into Audit, `Confirmed by` and `Assigned to`. |
 | `Email` | The address the code goes to. |
-| `Level` | `Super Admin`, `Admin` or `Viewer`. See "The three levels" below. |
+| `Level` | `Admin` or `Viewer` (the owner's row reads `Super Admin`). See "The levels" below. |
 | `Active` | Checkbox. Untick it and that person is signed out on their next click. |
 | `Last login` | Filled in by the server. |
 | `Notes` | The committee's. |
 
-`setup` makes the tab and adds the person who runs it as the first Super Admin. After that, add people from **Settings → Who can sign in** in the page or by typing a row on the tab. The page will not demote or deactivate the last active Admin.
+`setup` makes the tab and adds the person who runs it. After that, add people from **Settings → Who can sign in** in the page or by typing a row on the tab. The page will not demote or deactivate the last active Admin.
 
-### The three levels
+### The levels
 
 | Level | What it can do |
 |---|---|
 | `Viewer` | Looks only. Every button that changes something is hidden, and the server refuses it anyway. |
 | `Admin` | Everything a Viewer can, and every change: payments, households, emails, requests, money, settings, adding or changing Admins and Viewers, and putting any setting or template back to its default. |
-| `Super Admin` | Everything an Admin can, and: deciding what the defaults are, and adding, changing or switching off a Super Admin. An Admin cannot change, demote or switch off a Super Admin, and cannot make one. |
-
-Alex, who owns the Sheet and the script, became the first Super Admin when this version was deployed (the backend promotes the owner once, and never again). The page will not let the last active Super Admin step down: make someone else a Super Admin first.
+The owner of the Sheet and the script has a third level, `Super Admin`: see "For the owner" below. The back office shows that level to nobody else. For everyone else the owner's row reads Admin, with "site owner" where the Edit button would be.
 
 ### Giving someone access
 
@@ -62,14 +60,22 @@ The **Defaults** tab is the baseline: what each setting on the Settings screen, 
 - **Reset one setting** (Admin): Settings, the **Reset** button beside a changed setting; or Defaults and resets, the **Reset** button on its row.
 - **Reset every setting** (Admin): Defaults and resets → **Reset all settings to the defaults**. The dialog lists each setting and what it goes back to.
 - **Reset a template** (Admin): Emails → the template → **Reset to the default wording**.
-- **Change a default** (Super Admin only): Defaults and resets → **Make default** on a row makes what the setting is now its default; **Make the current settings the defaults** does that for all of them. For a template: save it, then **Make this the default**.
 - **Reset this device's view** (anyone): the theme goes back to automatic and the filters and half-typed forms are cleared. Nothing in the Sheet changes.
 
-Every reset and every change to a default is in History with who did it and the old and new value, so a reset can itself be undone by typing the old value back. Changing or resetting a fee works every household's balance out again. Changing a default never changes the setting itself.
+Every reset is in History with who did it and the old and new value, so a reset can itself be undone by typing the old value back. Changing or resetting a fee works every household's balance out again.
 
-The family code, `familyCodeAlso`, the site address, the sender address and the photo folder have no default here: they stay Sheet-only. A template added after Dec 7, 2026 has no default until a Super Admin saves one.
+The family code, `familyCodeAlso`, the site address, the sender address and the photo folder have no default here: they stay Sheet-only. A template added after Dec 7, 2026 has no default until the owner saves one.
 
 To see the defaults without the back office, open the Defaults tab. Do not edit it by hand (the Sheet warns you); if someone does, History says so.
+
+## For the owner
+
+This part is for Alex, who owns the Sheet and the script. The back office shows none of it to anyone else.
+
+- **Super Admin.** The owner's Admins row has Level `Super Admin` (the backend set it once, when the level shipped, and never does again). A Super Admin does everything an Admin does, and alone may change the owner's row, make another Super Admin, change what the defaults are, and use Versions. For an Admin or a Viewer the page leaves all of that out: the Level list offers Admin and Viewer, the owner's row reads Admin, History reads Admin where the Level was Super Admin and leaves out the lines about defaults being changed and versions being saved, and the server answers "That can only be changed by the site owner". The Sheet itself still says `Super Admin` in the Level cell, for anyone who can open the Sheet. The page will not let the last active Super Admin step down. If nobody is one, type `Super Admin` in the Level cell of the right row.
+- **Changing a default.** Defaults and resets → **Make default** on a row makes what the setting is now its default; **Make the current settings the defaults** does that for all of them. For a template: save it, then **Make this the default**. Changing a default never changes the setting itself.
+- **Versions.** Settings → Defaults and resets → **Versions**. A version is a copy of every setting on the Settings screen and every email template (name, subject, body). The backend saved a **Baseline** when versions shipped (Dec 7, 2026). **Save a version now** keeps one with your note. An **Automatic** one is kept just before a change made in the back office (at most one an hour) and before every rollback. Each version says what differs from now. **Roll back to this** puts every setting and template back to that version, after saving how things stood, so a rollback can be rolled back; balances are worked out again and History lists every setting that moved. A template deleted since comes back; one added since is left alone. Baseline and Saved versions are never deleted; automatic ones are kept to the newest 60.
+- **Where it all lives.** The **Defaults** tab (the baseline), the **Versions** tab (`ID`, `Saved`, `Saved by`, `Kind`, `Note`, `Data`: the copy, as JSON) and the **Audit** tab (every change with the old and new value). Only someone who can edit the Sheet can change those tabs by hand. Under all of it, Google's own File → Version history restores the whole Sheet to any earlier moment. A version never holds the family code or the other Sheet-only settings.
 
 ## The Audit tab
 
@@ -103,9 +109,8 @@ Either let GitHub deploy it (set up once, see [DEPLOY.md](DEPLOY.md)), or by han
 | No code arrives | Check spam. Check the address is on Admins with Active ticked. Look at the MailQueue tab for a row with Kind `admin`. Wait a minute before asking again (one code a minute). |
 | "Please sign in again" | The 7 days ran out, someone unticked Active, or you signed out on another tab. |
 | "Your access is view only" | Your Level is Viewer. An Admin can change it under Settings. |
-| "Only a Super Admin can change the defaults" or "...add or change a Super Admin" | Your Level is Admin. Ask a Super Admin. |
-| "This template has no default yet" | It was added after the defaults were recorded. A Super Admin opens it and presses **Save this as the default**. |
-| Nobody is a Super Admin | Type `Super Admin` in the Level cell of the right row on the Admins tab. History records it. |
+| "That can only be changed by the site owner" | The owner's own access and the defaults themselves are the owner's. Ask Alex. |
+| "This template has no default yet" | It was added after the defaults were recorded. The owner opens it and presses **Save this as the default**. |
 | "Lots of cousins at once!" | Another change was being saved. The page tries again twice by itself; if it still fails, wait a few seconds. |
 | "That row has changed in the Sheet" | Someone edited or sorted the tab. Press Reload. |
 | Page says "Not connected" | `config.js` has no `apiUrl`. |

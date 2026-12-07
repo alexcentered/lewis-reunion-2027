@@ -247,11 +247,12 @@ Do these after the new `Code.gs` is deployed with a new version. You need a phon
 - [ ] Untick its **Active** box on the Admins tab. Its next click in the back office goes back to the sign-in.
 
 
-**Defaults, History and the Super Admin**
+**Defaults, History, the owner's level and Versions**
 - [ ] Sign in as the owner of the Sheet. The top bar reads **Super Admin**, and the Admins tab says so in your Level cell. The Sheet has a **Defaults** tab with one `Setting` row per setting on the Settings screen.
 - [ ] **Settings**: every setting says "This is the default." Change **Who confirms payments** and save. It now says "Changed. Default: ..." with your name, and has a **Reset** button.
 - [ ] **Settings → Defaults and resets**: that row shows the default, what it is now, and who changed it. Press **Reset**. The Config tab has the old value again.
 - [ ] **History**: both lines are there (Setting changed, Setting reset to default) with your name and the old and new value. Pick your name in the list, then the **Settings and defaults** chip.
 - [ ] Type a different value into the Config tab by hand. After **Reload**, History has a "Setting changed in the Sheet" line. Reset it.
 - [ ] **Emails**: open a template, change a word, save. **Reset to the default wording** brings it back.
-- [ ] Add a second address as **Admin** (leave **Email them the link** ticked). The invitation arrives with the link and the guide. Signed in as that Admin: your own row reads "locked", the Level list offers no Super Admin, and Defaults and resets has **Reset** but no **Make default**.
+- [ ] Add a second address as **Admin** (leave **Email them the link** ticked). The invitation arrives with the link and the guide. Signed in as that Admin: the owner's row reads Admin with "site owner" where Edit would be, the Level list offers Admin and Viewer only, Defaults and resets has **Reset** but no **Make default** and no Versions card, and nothing on any screen, History included, says Super Admin.
+- [ ] As the owner: **Settings → Defaults and resets → Versions** lists a Baseline. Type a note and press **Save a version now**. Change a fee and a template, press Reload: the saved version says what differs. **Roll back to this**: the fee and the wording are back, balances are worked out again, History has the rollback lines, and a new Automatic version ("Before rolling back to ...") is in the list, which rolls the rollback back.
